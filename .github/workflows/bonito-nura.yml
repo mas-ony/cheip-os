@@ -1,0 +1,51 @@
+# Pixel 3a XL port, fork only (never in the device pull request): plain
+# Nura (postmarketOS) with the console UI, as PORTING.md step 1 asks, for
+# both screens the phone was sold with. The files are the run's artifacts.
+name: Nura google-bonito
+
+on:
+  push:
+    branches: [bonito-nura]
+  workflow_dispatch:
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        kernel: [sdc, tianma]
+    env:
+      KERNEL: ${{ matrix.kernel }}
+    steps:
+      # the same setup as port-images.yml
+      - name: pmbootstrap
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq git openssl python3 kpartx xz-utils
+          git clone --depth 1 https://gitlab.postmarketos.org/postmarketOS/pmbootstrap.git "$HOME/pmbootstrap"
+          mkdir -p "$HOME/.local/bin"
+          ln -s "$HOME/pmbootstrap/pmbootstrap.py" "$HOME/.local/bin/pmbootstrap"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          sudo modprobe loop || true
+          yes "" | pmbootstrap init || true
+          echo "WORK=$(pmbootstrap config work)" >> "$GITHUB_ENV"
+      - name: Image
+        run: |
+          pmbootstrap config device google-bonito
+          pmbootstrap config kernel "$KERNEL"
+          pmbootstrap config ui console
+          # the same first password as the Cheip OS images
+          pmbootstrap -y install --password 147147 || { tail -n 150 "$WORK/log.txt"; exit 1; }
+          mkdir exp out
+          pmbootstrap export exp
+          cp -L exp/boot.img "out/google-bonito-$KERNEL-boot.img"
+          xz -T0 -6 -c "$(readlink -f exp/google-bonito.img)" > "out/google-bonito-$KERNEL.img.xz"
+          cd out && sha256sum * | tee "google-bonito-$KERNEL.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: google-bonito-${{ matrix.kernel }}
+          path: out/
+          retention-days: 14
