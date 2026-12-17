@@ -51,7 +51,7 @@ use smithay::wayland::buffer::BufferHandler;
 use smithay::wayland::dmabuf::{get_dmabuf, DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier};
 use smithay::wayland::compositor::{
     get_parent, with_states, with_surface_tree_downward, BufferAssignment, CompositorClientState, Damage,
-    CompositorHandler, CompositorState, SubsurfaceCachedState, SurfaceAttributes, TraversalAction,
+    CompositorHandler, CompositorState, SubsurfaceCachedState, SurfaceAttributes, TraversalAction, with_surface_tree_upward,
 };
 use smithay::wayland::output::{OutputHandler, OutputManagerState};
 use smithay::wayland::selection::data_device::{
@@ -775,9 +775,10 @@ fn debug_tree(surface: &WlSurface, off: Point<i32, Logical>) {
     eprintln!("wl tree (offset {},{}): {}", off.x, off.y, lines.join(" | "));
 }
 
-/// Draw a surface tree into `out` (RGBA, ow x oh pixels) at `at` (points)
+/// Draw a surface tree into `out` (RGBA, ow x oh pixels) at `at` (points),
+/// bottom surface first: upward is the drawing order (downward, top first, is for hit tests)
 fn paint_tree(surface: &WlSurface, at: Point<i32, Logical>, out: &mut [u8], ow: i32, oh: i32) {
-    with_surface_tree_downward(
+    with_surface_tree_upward(
         surface,
         at,
         |_, states, loc| {
@@ -944,10 +945,10 @@ impl State {
                 roots.push((p.wl_surface().clone(), Point::from((g.loc.x - off.x, g.loc.y - off.y))));
             }
         }
-        // surfaces in drawing order with their place
+        // surfaces in drawing order (bottom first, as in paint_tree) with their place
         let mut list: Vec<(WlSurface, Point<i32, Logical>)> = Vec::new();
         for (root, at) in &roots {
-            with_surface_tree_downward(
+            with_surface_tree_upward(
                 root,
                 *at,
                 |_, states, loc| {
