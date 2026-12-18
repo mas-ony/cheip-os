@@ -119,7 +119,13 @@ mod video {
                 crate::player::Event::Error(e) => return (0.0, 0.0, false, e),
                 _ => {}
             }
-            (p.position() as f64, p.duration() as f64, p.is_playing(), String::new())
+            let playing = p.is_playing();
+            if playing {
+                // a playing video keeps the screen on, as a touch would (the
+                // timeout turned it off after a minute, and that paused the video)
+                crate::keys::touch_activity();
+            }
+            (p.position() as f64, p.duration() as f64, playing, String::new())
         })
     }
 }

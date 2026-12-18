@@ -704,6 +704,8 @@ pub fn play_system(sound: crate::feedback::Sound, v: f32) {
 /// move the media volume and the panel shows its bar
 fn media_active(ui: &AppWindow) -> bool {
     ui.global::<crate::Audio>().get_active() || ui.global::<Shell>().get_wl_app() || ui.global::<Files>().get_audio_active()
+        // FORK ONLY: RSPipe's own player (the volume keys and panel moved the ring volume)
+        || ui.global::<crate::RsPipe>().get_video_playing()
 }
 
 /// Tasti fisici: arrivano dal thread evdev tramite il ciclo eventi
