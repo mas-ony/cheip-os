@@ -1,13 +1,14 @@
 //! YouTube through its official Data API v3, with the key the user typed in
 //! Settings. Terms: https://developers.google.com/youtube/terms/api-services-terms-of-service
-//! Videos play in YouTube's own embedded player (watch_url), never in the app.
+//! Play opens the video's YouTube link: Cheip Web plays it in its own video
+//! player. The app itself fetches no video and plays nothing.
 
 use super::service::{Channel, Comment, Error, Item, Kind, Order, Page, Playlist, Service, Video};
 use serde_json::Value;
 use std::time::Duration;
 
 const API: &str = "https://www.googleapis.com/youtube/v3/";
-const VIDEO_PARTS: &str = "snippet,contentDetails,statistics,status,paidProductPlacementDetails";
+const VIDEO_PARTS: &str = "snippet,contentDetails,statistics,paidProductPlacementDetails";
 
 pub struct YouTube {
     key: String,
@@ -73,7 +74,7 @@ impl Service for YouTube {
             Order::Date => "date",
             Order::Views => "viewCount",
         };
-        let mut p = vec![
+        let p = [
             ("part", "snippet"),
             ("q", q),
             ("type", typ),
@@ -82,10 +83,6 @@ impl Service for YouTube {
             ("maxResults", "25"),
             ("pageToken", page.unwrap_or("")),
         ];
-        // only videos YouTube's player may show outside YouTube (the API allows it for videos alone)
-        if kind == Kind::Videos {
-            p.push(("videoEmbeddable", "true"));
-        }
         let v = self.get("search", &p)?;
         Ok(Page { items: items(&v).iter().filter_map(item).collect(), next: next(&v) })
     }
@@ -135,13 +132,8 @@ impl Service for YouTube {
     }
 
     fn watch_url(&self, v: &Video) -> String {
-        if v.embeddable {
-            // YouTube's embedded player, in its privacy-enhanced mode
-            format!("https://www.youtube-nocookie.com/embed/{}?autoplay=1", v.id)
-        } else {
-            // the owner allows no embedding: YouTube's own page (#cheip-full: Cheip Web shows the real page)
-            format!("https://www.youtube.com/watch?v={}#cheip-full", v.id)
-        }
+        // the video's ordinary link: Cheip Web shows YouTube videos in its own player
+        format!("https://www.youtube.com/watch?v={}", v.id)
     }
 
     fn share_url(&self, v: &Video) -> String {
@@ -235,7 +227,6 @@ fn video(it: &Value) -> Video {
         duration: iso_duration(it["contentDetails"]["duration"].as_str().unwrap_or("")),
         live: matches!(sn["liveBroadcastContent"].as_str(), Some("live" | "upcoming")),
         paid: it["paidProductPlacementDetails"]["hasPaidProductPlacement"].as_bool().unwrap_or(false),
-        embeddable: it["status"]["embeddable"].as_bool().unwrap_or(true),
         thumb: thumb(&sn["thumbnails"]),
         description: unescape(&s(&sn["description"])),
     }
@@ -364,7 +355,7 @@ mod tests {
         assert_eq!(v.id, "abcdefghijk");
         assert_eq!(v.title, "A & B");
         assert_eq!((v.duration, v.views, v.likes), (242, Some(1200), Some(34)));
-        assert!(v.paid && !v.embeddable && !v.live);
+        assert!(v.paid && !v.live);
         assert_eq!(v.thumb, "https://i.ytimg.com/m.jpg");
     }
 
@@ -401,10 +392,8 @@ mod tests {
     #[test]
     fn players() {
         let yt = YouTube::new(" key ");
-        let mut v = Video { id: "abcdefghijk".into(), ..Video::default() };
-        assert_eq!(yt.watch_url(&v), "https://www.youtube-nocookie.com/embed/abcdefghijk?autoplay=1");
-        v.embeddable = false;
-        assert!(yt.watch_url(&v).starts_with("https://www.youtube.com/watch?v=abcdefghijk"));
+        let v = Video { id: "abcdefghijk".into(), ..Video::default() };
+        assert_eq!(yt.watch_url(&v), "https://www.youtube.com/watch?v=abcdefghijk");
         assert_eq!(yt.key, "key");
         assert_eq!(YouTube::new("").get("videos", &[]).unwrap_err(), Error::NoKey);
     }

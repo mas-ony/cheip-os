@@ -41,7 +41,6 @@ pub struct Saved {
     pub channel_id: String,
     pub thumb: String,
     pub duration: u32,
-    pub embeddable: bool,
     /// when the title and picture came from the service (unix seconds)
     pub saved: u64,
 }
@@ -91,7 +90,6 @@ impl Saved {
             channel_id: v.channel_id.clone(),
             thumb: v.thumb.clone(),
             duration: v.duration,
-            embeddable: v.embeddable,
             saved: now,
         }
     }
@@ -104,7 +102,6 @@ impl Saved {
             channel_id: self.channel_id.clone(),
             thumb: self.thumb.clone(),
             duration: self.duration,
-            embeddable: self.embeddable,
             ..Video::default()
         }
     }

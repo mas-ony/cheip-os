@@ -17,8 +17,6 @@ pub struct Video {
     pub live: bool,
     /// the video says it contains a paid promotion
     pub paid: bool,
-    /// the owner lets the service's player show it on other pages
-    pub embeddable: bool,
     pub thumb: String,
     pub description: String,
 }
@@ -36,7 +34,6 @@ impl Default for Video {
             duration: 0,
             live: false,
             paid: false,
-            embeddable: true,
             thumb: String::new(),
             description: String::new(),
         }
@@ -134,7 +131,7 @@ pub trait Service: Send + Sync {
     fn channel_playlists(&self, channel: &str, page: Option<&str>) -> Result<Page<Playlist>, Error>;
     /// A playlist's videos, without details
     fn playlist(&self, id: &str, page: Option<&str>) -> Result<Page<Video>, Error>;
-    /// The service's own player for this video (it plays there, never in the app)
+    /// Where Play goes: the browser plays it (the app itself plays nothing)
     fn watch_url(&self, v: &Video) -> String;
     /// The link people open on any device
     fn share_url(&self, v: &Video) -> String;
@@ -153,7 +150,6 @@ pub trait Service: Send + Sync {
                 v.likes = d.likes;
                 v.live = d.live;
                 v.paid = d.paid;
-                v.embeddable = d.embeddable;
                 if v.channel.is_empty() {
                     v.channel = d.channel.clone();
                     v.channel_id = d.channel_id.clone();
