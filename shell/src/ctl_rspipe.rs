@@ -1,18 +1,22 @@
 //! RSPipe inside the shell: the YouTube app whose files live in apps/rspipe.
-//! Here only what ties it to the system: the browser for YouTube's player,
-//! the Share sheet, the network permission and the phone's language.
+//! Here only what ties it to the system: the browser, the Share sheet, the
+//! network permission, the phone's language and (FORK ONLY) the video player.
 #[path = "../../apps/rspipe/src/filter.rs"]
 mod filter;
 #[path = "../../apps/rspipe/src/library.rs"]
 mod library;
 #[path = "../../apps/rspipe/src/service.rs"]
 mod service;
+#[path = "../../apps/rspipe/src/stream.rs"]
+mod stream;
 #[path = "../../apps/rspipe/src/ui.rs"]
 mod ui;
 #[path = "../../apps/rspipe/src/worker.rs"]
 mod worker;
 #[path = "../../apps/rspipe/src/youtube.rs"]
 mod youtube;
+
+use slint::ComponentHandle;
 
 pub type Win = crate::AppWindow;
 
@@ -22,6 +26,16 @@ pub fn wire(ui: &Win) {
         open_url: |ui, url| crate::ctl_wl::open_url(ui, url),
         share: |ui, title, text| crate::ctl_share::share(ui, title, text),
         net_ok: || crate::perms::allowed("rspipe", "net"),
+        player: true,
+        video_open: video::open,
+        video_toggle: video::toggle,
+        video_seek: video::seek,
+        video_close: video::close,
+        video_state: video::state,
+        shown: |ui| {
+            let s = ui.global::<crate::Shell>();
+            s.get_app_open() && s.get_app_id() == "rspipe" && !crate::ctl_wl::standby()
+        },
     });
     ui::wire(ui);
 }
@@ -34,4 +48,78 @@ pub fn forget() {
 /// The sample screens, for the pictures (screens)
 pub fn preview(ui: &Win, screen: &str) {
     ui::demo(ui, screen);
+}
+
+/// FORK ONLY: RSPipe's video player, the shell's (as for Novagram's videos)
+mod video {
+    use super::Win;
+    use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
+    use std::cell::RefCell;
+
+    thread_local! {
+        static P: RefCell<Option<crate::player::Player>> = const { RefCell::new(None) };
+    }
+
+    pub fn open(ui: &Win, url: &str) -> bool {
+        close();
+        let weak = std::sync::Mutex::new(ui.as_weak());
+        let p = crate::player::Player::new(720, move |w, h, data| {
+            let weak = weak.lock().map(|g| g.clone()).ok();
+            let _ = slint::invoke_from_event_loop(move || {
+                let Some(ui) = weak.and_then(|w| w.upgrade()) else { return };
+                let g = ui.global::<crate::RsPipe>();
+                if g.get_video_on() {
+                    g.set_video_frame(Image::from_rgba8(SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&data, w, h)));
+                }
+            });
+        });
+        let Ok(mut p) = p else { return false };
+        if p.load_uri(url).is_err() {
+            return false;
+        }
+        P.with(|x| *x.borrow_mut() = Some(p));
+        true
+    }
+
+    pub fn toggle() {
+        P.with(|x| {
+            if let Some(p) = x.borrow_mut().as_mut() {
+                let on = !p.is_playing();
+                p.set_playing(on);
+            }
+        });
+    }
+
+    pub fn seek(f: f32) {
+        P.with(|x| {
+            if let Some(p) = x.borrow().as_ref() {
+                p.seek_fraction(f);
+            }
+        });
+    }
+
+    pub fn close() {
+        P.with(|x| {
+            if let Some(mut p) = x.borrow_mut().take() {
+                p.stop();
+            }
+        });
+    }
+
+    /// seconds played, length, playing, an error; the end of the video stops it
+    pub fn state() -> (f64, f64, bool, String) {
+        P.with(|x| {
+            let mut g = x.borrow_mut();
+            let Some(p) = g.as_mut() else { return (0.0, 0.0, false, String::new()) };
+            match p.poll() {
+                crate::player::Event::Eos => {
+                    p.set_playing(false);
+                    p.seek_fraction(0.0);
+                }
+                crate::player::Event::Error(e) => return (0.0, 0.0, false, e),
+                _ => {}
+            }
+            (p.position() as f64, p.duration() as f64, p.is_playing(), String::new())
+        })
+    }
 }

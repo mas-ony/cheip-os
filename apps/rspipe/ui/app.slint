@@ -54,6 +54,13 @@ export global RsPipe {
     in property <[RpComment]> comments;
     in property <string> comments-note;
     in property <bool> comments-more;
+    // FORK ONLY: the player inside the video page (the shell's)
+    in property <bool> video-on;
+    in property <image> video-frame;
+    in property <bool> video-playing;
+    in property <float> video-pos;
+    in property <string> video-time;
+    in property <string> video-error;
 
     in property <RpChannel> channel;
     in property <string> channel-desc;
@@ -101,6 +108,9 @@ export global RsPipe {
     callback more(string);
     callback refresh();
     callback play();
+    callback video-toggle();
+    callback video-seek(float);
+    callback play-in-browser();
     callback share();
     callback toggle-sub();
     callback toggle-later();
@@ -672,7 +682,7 @@ component SettingsPage inherits Rectangle {
             ListRow { icon: Icons.tune; label: @tr("Filters"); detail: @tr("Words, channels, Shorts, comments"); chevron: true; clicked => { RsPipe.go("filters"); } }
             Head { text: @tr("About"); }
             Para {
-                text: @tr("RSPipe uses YouTube's official API for its lists and search. Videos play in the browser's video player. Not made by YouTube or Google.");
+                text: @tr("RSPipe uses YouTube's official API for its lists and search. Videos play in its own player, with the file found by yt-dlp. Not made by YouTube or Google.");
             }
             ListRow { icon: Icons.doc; label: @tr("YouTube Terms of Service"); chevron: true; clicked => { RsPipe.open-link("terms"); } }
             ListRow { icon: Icons.privacy; label: @tr("Google Privacy Policy"); chevron: true; clicked => { RsPipe.open-link("privacy"); } }
@@ -682,6 +692,39 @@ component SettingsPage inherits Rectangle {
 }
 
 // ---- the details ----
+
+// FORK ONLY: the video in RSPipe's own player: play and pause, a bar to move in it
+component VideoPlayer inherits Rectangle {
+    background: #000000;
+    clip: true;
+    // taps on the picture stay here, never reach what is under it
+    TouchArea { }
+    Image { width: parent.width; height: parent.height; source: RsPipe.video-frame; image-fit: contain; }
+    if RsPipe.video-error == "" && RsPipe.video-frame.width == 0: CheipLoader { size: 40px; running: true; tint: #ffffff; }
+    if RsPipe.video-error != "": VerticalLayout {
+        alignment: center; spacing: 14px; padding: 20px;
+        Text { text: RsPipe.video-error; color: #ffffff; font-family: Theme.body; font-size: 14px; wrap: word-wrap; horizontal-alignment: center; }
+        HorizontalLayout {
+            alignment: center;
+            PillButton { label: @tr("Open in the browser"); icon: Icons.globe; solid: true; clicked => { RsPipe.play-in-browser(); } }
+        }
+    }
+    if RsPipe.video-error == "" && RsPipe.video-frame.width > 0: Rectangle {
+        y: parent.height - 56px; height: 56px;
+        background: @linear-gradient(0deg, #000000b0 0%, #00000000 100%);
+        RoundButton { x: 4px; y: 4px; icon: RsPipe.video-playing ? Icons.pause-f : Icons.play-f; tint: #ffffff; clicked => { RsPipe.video-toggle(); } }
+        time := Text { x: parent.width - self.width - 16px; y: 0px; height: parent.height; vertical-alignment: center; text: RsPipe.video-time; color: #ffffff; font-family: Theme.body; font-size: 13px; }
+        bar := Rectangle {
+            x: 60px; y: (parent.height - 4px) / 2; width: time.x - 16px - self.x; height: 4px; border-radius: 2px; background: #ffffff50;
+            Rectangle { x: 0px; width: parent.width * RsPipe.video-pos; height: parent.height; border-radius: 2px; background: Theme.primary; }
+            Rectangle { x: parent.width * RsPipe.video-pos - 7px; y: -5px; width: 14px; height: 14px; border-radius: 7px; background: Theme.primary; }
+        }
+        TouchArea {
+            x: bar.x - 8px; y: 0px; width: bar.width + 16px; height: parent.height;
+            clicked => { RsPipe.video-seek(max(0, min(1, (self.mouse-x - 8px) / bar.width))); }
+        }
+    }
+}
 
 component VideoPage inherits Rectangle {
     in property <bool> wide;
@@ -699,7 +742,8 @@ component VideoPage inherits Rectangle {
             Rectangle {
                 height: (root.width - 32px) * 9 / 16 + 8px;
                 Thumb { x: 16px; y: 0px; width: parent.width - 32px; height: parent.height - 8px; img: RsPipe.video.thumb; hue: RsPipe.video.hue; duration: RsPipe.video.duration; live: RsPipe.video.live; }
-                RoundButton { size: 64px; icon-size: 36px; icon: Icons.play-f; fill: Theme.primary; tint: Theme.on-primary; clicked => { RsPipe.play(); } }
+                if !RsPipe.video-on: RoundButton { size: 64px; icon-size: 36px; icon: Icons.play-f; fill: Theme.primary; tint: Theme.on-primary; clicked => { RsPipe.play(); } }
+                if RsPipe.video-on: VideoPlayer { x: 16px; y: 0px; width: parent.width - 32px; height: parent.height - 8px; border-radius: 12px; }
             }
             Para { text: RsPipe.video.title; size: 20px; tint: Theme.on-surface; }
             Para { text: RsPipe.video-stats; }
@@ -720,7 +764,7 @@ component VideoPage inherits Rectangle {
                 height: 52px; content-width: acts.preferred-width + 32px;
                 acts := HorizontalLayout {
                     x: 16px; spacing: 8px; alignment: start; padding-top: 6px; padding-bottom: 6px;
-                    PillButton { label: @tr("Play"); icon: Icons.play-f; solid: true; clicked => { RsPipe.play(); } }
+                    if !RsPipe.video-on: PillButton { label: @tr("Play"); icon: Icons.play-f; solid: true; clicked => { RsPipe.play(); } }
                     PillButton { label: @tr("Watch later"); icon: RsPipe.video-later ? Icons.check : Icons.clock; active: RsPipe.video-later; clicked => { RsPipe.toggle-later(); } }
                     PillButton { label: @tr("Save"); icon: Icons.plus; clicked => { RsPipe.saving = true; } }
                     PillButton { label: @tr("Share"); icon: Icons.share; clicked => { RsPipe.share(); } }
@@ -918,6 +962,10 @@ export component RsPipeApp inherits Rectangle {
         if RsPipe.detail == "channel": ChannelPage { }
         if RsPipe.detail == "list": ListPage { }
     }
+
+    // FORK ONLY: a phone turned sideways (under 600px tall: not a tablet)
+    // shows the playing video on the whole screen
+    if RsPipe.video-on && RsPipe.detail == "video" && root.width > root.height && root.height < 600px: VideoPlayer { }
 
     // the menu of the home bar
     if root.menu: Rectangle {
