@@ -781,6 +781,7 @@ dependencies = [
  "num-bigint 0.4.8",
  "once_cell",
  "percent-encoding",
+ "regex",
  "ring",
  "rustls",
  "scraper",

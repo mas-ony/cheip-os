@@ -19,6 +19,8 @@ export { Nova, NovaChat, NovaMsg, NovaReact, NovaLink }
 import { MapsApp, Maps, MapTile, MapLabel, MapPlace, MapStep, MapMark } from "../../apps/maps/ui/app.slint";
 import { CodeApp, CodeG, CodeSpan, CodeLine, CodeSel, CodeTab, CodeFile, CodeProblem, TermSpan, TermRow, CodeAiPart } from "../../apps/code/ui/app.slint";
 export { CodeG, CodeSpan, CodeLine, CodeSel, CodeTab, CodeFile, CodeProblem, TermSpan, TermRow, CodeAiPart }
+import { RsPipeApp, RsPipe, RpVideo, RpChannel, RpList, RpItem, RpComment, RpRule, RpWatched } from "../../apps/rspipe/ui/app.slint";
+export { RsPipe, RpVideo, RpChannel, RpList, RpItem, RpComment, RpRule, RpWatched }
 export { Maps, MapTile, MapLabel, MapPlace, MapStep, MapMark }
 import { MusicApp, RadioApp } from "audio.slint";
 import { SettingsApp } from "settings.slint";
@@ -352,6 +354,11 @@ export component AppWindow inherits Window {
                 CodeApp { }
                 StatusBar { y: 0; width: parent.width; }
             }
+            // RSPipe (apps/rspipe): YouTube through its official API
+            if Shell.app-id == "rspipe": Rectangle {
+                RsPipeApp { top-inset: 30px; }
+                StatusBar { y: 0; width: parent.width; }
+            }
             if Shell.app-id == "music": MusicApp { }
             if Shell.app-id == "radio": RadioApp { }
             if Shell.app-id == "calendar": CalendarApp { }
@@ -444,6 +451,7 @@ export component AppWindow inherits Window {
             if (Shell.app-id == "code" && CodeG.naming > 0) { CodeG.naming = 0; return; }
             if (Shell.app-id == "code" && CodeG.ask-close >= 0) { CodeG.ask-close = -1; return; }
             if (Shell.app-id == "code" && CodeG.panel > 0) { CodeG.panel = 0; return; }
+            if (Shell.app-id == "rspipe" && (RsPipe.saving || RsPipe.detail != "" || (RsPipe.page != "trending" && RsPipe.page != "feed" && RsPipe.page != "library"))) { RsPipe.back(); return; }
             if (Shell.app-id == "maps" && Maps.gps-ask) { Maps.gps-ask = false; return; }
             if (Shell.app-id == "maps" && Maps.searching) { Maps.searching = false; return; }
             if (Shell.app-id == "maps" && Maps.steps-open) { Maps.steps-open = false; return; }
