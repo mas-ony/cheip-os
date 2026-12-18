@@ -8,6 +8,7 @@ slint::include_modules!();
 mod filter;
 mod library;
 mod service;
+mod stream;
 mod ui;
 mod worker;
 mod youtube;

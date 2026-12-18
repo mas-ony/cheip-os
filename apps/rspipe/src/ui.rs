@@ -44,6 +44,18 @@ pub struct Host {
     pub share: fn(&Win, &str, &str),
     /// the system's permission to use the network
     pub net_ok: fn() -> bool,
+    /// FORK ONLY: the shell's video player, for the video page (`player` is
+    /// false on the program of its own: videos open in the browser). Open an
+    /// address (false when it cannot), play or pause, go to a point (0 to 1),
+    /// close, and the seconds played, the length, playing, an error
+    pub player: bool,
+    pub video_open: fn(&Win, &str) -> bool,
+    pub video_toggle: fn(),
+    pub video_seek: fn(f32),
+    pub video_close: fn(),
+    pub video_state: fn() -> (f64, f64, bool, String),
+    /// the app is on screen and the screen is on
+    pub shown: fn(&Win) -> bool,
 }
 
 pub static HOST: OnceLock<Host> = OnceLock::new();
@@ -55,6 +67,13 @@ fn host() -> &'static Host {
         },
         share: |_, title, url| println!("{title}\n{url}"),
         net_ok: || true,
+        player: false,
+        video_open: |_, _| false,
+        video_toggle: || {},
+        video_seek: |_| {},
+        video_close: || {},
+        video_state: || (0.0, 0.0, false, String::new()),
+        shown: |_| true,
     })
 }
 
@@ -480,6 +499,11 @@ fn show_search(ui: &Win) {
 
 fn show_detail(ui: &Win) {
     let g = ui.global::<RsPipe>();
+    // FORK ONLY: the player stops when its video leaves the screen
+    let on = g.get_video().id;
+    if g.get_video_on() && !with(|st| matches!(st.stack.last(), Some(Detail::Video { v, .. }) if v.id == on.as_str())).unwrap_or(false) {
+        stop_video(ui);
+    }
     let urls = with(|st| {
         let (t, thumbs) = (time(st), st.lib.settings.thumbs);
         let mut urls = Vec::new();
@@ -1212,18 +1236,113 @@ fn current_channel(st: &State) -> Option<Channel> {
 }
 
 fn play(ui: &Win) {
-    let Some(url) = with(|st| {
+    let Some((id, url)) = with(|st| {
         let v = current_video(st)?;
         let t = time(st);
         st.lib.watched(&v, t);
         save(st);
-        Some(st.svc.watch_url(&v))
+        Some((v.id.clone(), st.svc.watch_url(&v)))
     })
     .flatten() else {
         return;
     };
     show_history(ui);
+    // FORK ONLY: in the shell the video plays in the page; on its own, in the browser
+    if host().player {
+        return start_video(ui, id);
+    }
     (host().open_url)(ui, &url);
+}
+
+// ---- FORK ONLY: the player inside the video page ----
+
+thread_local! {
+    static TICK: slint::Timer = slint::Timer::default();
+}
+
+/// The video in the page's own player: yt-dlp finds its file on a thread of
+/// its own (several seconds), then the shell's player plays it
+fn start_video(ui: &Win, id: String) {
+    stop_video(ui);
+    if !net(ui) {
+        return;
+    }
+    ui.global::<RsPipe>().set_video_on(true);
+    let w = ui.as_weak();
+    std::thread::spawn(move || {
+        let found = super::stream::find(&id);
+        let _ = w.upgrade_in_event_loop(move |ui| {
+            let g = ui.global::<RsPipe>();
+            // closed, or another video on screen, while yt-dlp looked
+            if !g.get_video_on() || g.get_video().id != id.as_str() {
+                return;
+            }
+            match found.and_then(super::stream::serve) {
+                Ok(url) if (host().video_open)(&ui, &url) => tick(&ui),
+                Ok(_) => video_failed(&ui, String::new()),
+                Err(e) => video_failed(&ui, e),
+            }
+        });
+    });
+}
+
+/// A look at the player every quarter second while it is on screen: the bar,
+/// the time, the end. Hidden or the screen off, the video pauses and the looks stop
+fn tick(ui: &Win) {
+    let w = ui.as_weak();
+    TICK.with(|t| {
+        t.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(250), move || {
+            let Some(ui) = w.upgrade() else { return };
+            let (g, h) = (ui.global::<RsPipe>(), host());
+            if !g.get_video_on() {
+                return TICK.with(|t| t.stop());
+            }
+            let (pos, len, playing, err) = (h.video_state)();
+            if !err.is_empty() {
+                return video_failed(&ui, err);
+            }
+            if !(h.shown)(&ui) {
+                if playing {
+                    (h.video_toggle)();
+                }
+                g.set_video_playing(false);
+                return TICK.with(|t| t.stop());
+            }
+            g.set_video_playing(playing);
+            g.set_video_pos(if len > 0.0 { (pos / len).clamp(0.0, 1.0) as f32 } else { 0.0 });
+            g.set_video_time(format!("{} / {}", clock(pos as u32), clock(len as u32)).into());
+        })
+    });
+}
+
+/// The player goes, with its picture: its video left the screen
+fn stop_video(ui: &Win) {
+    let g = ui.global::<RsPipe>();
+    if g.get_video_on() {
+        (host().video_close)();
+        TICK.with(|t| t.stop());
+    }
+    g.set_video_on(false);
+    g.set_video_frame(Image::default());
+    g.set_video_error(SharedString::new());
+    g.set_video_playing(false);
+    g.set_video_pos(0.0);
+    g.set_video_time(SharedString::new());
+}
+
+/// The player stops and says why; the browser is the way out
+fn video_failed(ui: &Win, why: String) {
+    (host().video_close)();
+    TICK.with(|t| t.stop());
+    let say = format!("{}\n{why}", tr("This video can't play here"));
+    ui.global::<RsPipe>().set_video_error(say.trim_end().into());
+}
+
+fn play_in_browser(ui: &Win) {
+    stop_video(ui);
+    if let Some(Some(url)) = with(|st| current_video(st).map(|v| st.svc.watch_url(&v))) {
+        (host().open_url)(ui, &url);
+    }
 }
 
 fn share(ui: &Win) {
@@ -1490,6 +1609,12 @@ fn callbacks(ui: &Win) {
         }
     });
     on!(ui, on_play, |u| play(&u));
+    on!(ui, on_video_toggle, |u| {
+        (host().video_toggle)();
+        tick(&u);
+    });
+    on!(ui, on_video_seek, |_u, f| (host().video_seek)(f));
+    on!(ui, on_play_in_browser, |u| play_in_browser(&u));
     on!(ui, on_share, |u| share(&u));
     on!(ui, on_toggle_sub, |u| toggle_sub(&u));
     on!(ui, on_toggle_later, |u| toggle_later(&u));
@@ -1776,7 +1901,7 @@ pub fn demo(ui: &Win, screen: &str) {
             description: "Small hardware projects you can build at home: phones, solar, e-ink.".into(),
         };
         match screen {
-            "video" | "save" => st.stack.push(Detail::Video { v: videos[0].clone(), channel: Some(channel), comments, next: Some("p2".into()), note: String::new() }),
+            "video" | "save" | "player" => st.stack.push(Detail::Video { v: videos[0].clone(), channel: Some(channel), comments, next: Some("p2".into()), note: String::new() }),
             "channel" => st.stack.push(Detail::Channel {
                 c: channel,
                 videos: videos.iter().filter(|v| v.channel_id == chans[0].0).cloned().collect(),
@@ -1802,7 +1927,7 @@ pub fn demo(ui: &Win, screen: &str) {
         "history" => "history",
         "filters" => "filters",
         "settings" | "nokey" => "settings",
-        "video" | "save" | "channel" | "playlist" => "trending",
+        "video" | "save" | "player" | "channel" | "playlist" => "trending",
         _ => "trending",
     };
     g.set_page(page.into());
@@ -1810,6 +1935,13 @@ pub fn demo(ui: &Win, screen: &str) {
     g.set_searched(screen == "search");
     g.set_query(if screen == "search" { "solar charger".into() } else { SharedString::new() });
     g.set_saving(screen == "save");
+    if screen == "player" {
+        g.set_video_on(true);
+        g.set_video_frame(Image::from_rgba8(demo_picture(0, 640, 360)));
+        g.set_video_playing(true);
+        g.set_video_pos(0.35);
+        g.set_video_time("1:24 / 4:02".into());
+    }
     if screen == "nokey" {
         g.set_has_key(false);
         g.set_page("trending".into());
