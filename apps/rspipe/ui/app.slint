@@ -672,7 +672,7 @@ component SettingsPage inherits Rectangle {
             ListRow { icon: Icons.tune; label: @tr("Filters"); detail: @tr("Words, channels, Shorts, comments"); chevron: true; clicked => { RsPipe.go("filters"); } }
             Head { text: @tr("About"); }
             Para {
-                text: @tr("RSPipe uses YouTube's official API. Videos play in YouTube's own player, in the browser. Not made by YouTube or Google.");
+                text: @tr("RSPipe uses YouTube's official API for its lists and search. Videos play in the browser's video player. Not made by YouTube or Google.");
             }
             ListRow { icon: Icons.doc; label: @tr("YouTube Terms of Service"); chevron: true; clicked => { RsPipe.open-link("terms"); } }
             ListRow { icon: Icons.privacy; label: @tr("Google Privacy Policy"); chevron: true; clicked => { RsPipe.open-link("privacy"); } }
