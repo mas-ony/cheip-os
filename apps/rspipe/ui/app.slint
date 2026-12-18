@@ -1,0 +1,949 @@
+// RSPipe for Cheip OS: YouTube through its official API. The whole
+// interface: the global RsPipe holds what the screens show and the taps
+// (src/ui.rs fills it). Phone: one screen at a time. Sideways or wider than
+// 720px: the lists on the left, the video, channel or playlist on the right.
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../../../shell/ui/theme.slint";
+import { Icons } from "../../../shell/ui/icons.slint";
+import { Icon, RoundButton, PillButton, Card, Avatar, Field, ListRow, Switch, Segmented, Chip, NavBar, EmptyState, CheipLoader, BottomSheet } from "../../../shell/ui/components.slint";
+export { Theme } from "../../../shell/ui/theme.slint";
+
+export struct RpVideo { id: string, title: string, channel: string, channel-id: string, meta: string, duration: string, thumb: image, thumb-url: string, hue: int, live: bool }
+export struct RpChannel { id: string, name: string, initial: string, meta: string, avatar: image, avatar-url: string, hue: int, group: string, subscribed: bool }
+export struct RpList { id: string, title: string, meta: string, thumb: image, thumb-url: string, hue: int, local: bool }
+// kind 0 a video, 1 a channel, 2 a playlist
+export struct RpItem { kind: int, video: RpVideo, channel: RpChannel, list: RpList }
+export struct RpComment { author: string, initial: string, meta: string, text: string, hue: int }
+export struct RpRule { text: string, regex: bool, bad: bool }
+// header: the day's title above the row ("" when the day goes on)
+export struct RpWatched { header: string, video: RpVideo }
+
+export global RsPipe {
+    // where the user is: trending, feed, library, search, history, filters, settings
+    in-out property <string> page: "trending";
+    // what is open over it (or beside it): video, channel, list, "" nothing
+    in-out property <string> detail: "";
+    in property <bool> busy;
+    in property <string> notice;
+    in property <bool> has-key: true;
+    in property <string> service-name: "YouTube";
+
+    in property <[RpVideo]> trending;
+    in property <bool> trending-more;
+    in property <[RpVideo]> feed;
+    in-out property <int> library-tab;
+    in property <[RpChannel]> subs;
+    in property <[string]> groups;
+    in-out property <int> group;
+    in property <[RpList]> lists;
+
+    in-out property <string> query;
+    in property <[string]> searches;
+    in property <[RpItem]> found;
+    in-out property <int> kind;
+    in-out property <int> order;
+    in property <bool> found-more;
+    in-out property <bool> searched;
+
+    in property <RpVideo> video;
+    in property <string> video-stats;
+    in property <string> video-desc;
+    in property <RpChannel> video-channel;
+    in property <bool> video-later;
+    in property <[RpComment]> comments;
+    in property <string> comments-note;
+    in property <bool> comments-more;
+
+    in property <RpChannel> channel;
+    in property <string> channel-desc;
+    in-out property <int> channel-tab;
+    in property <[RpVideo]> channel-videos;
+    in property <[RpList]> channel-lists;
+    in property <bool> channel-more;
+
+    in property <RpList> list;
+    in property <[RpVideo]> list-videos;
+    in property <bool> list-more;
+
+    in-out property <int> history-range;
+    in-out property <int> history-tab;
+    in property <[RpWatched]> history;
+
+    in property <[RpRule]> words;
+    in property <[string]> blocked;
+    in property <bool> hide-shorts;
+    in property <bool> hide-paid;
+    in property <[RpRule]> comment-words;
+    in property <[string]> comment-users;
+    in property <int> min-likes;
+
+    in property <string> key-shown;
+    in property <string> region;
+    in property <bool> safe;
+    in property <int> start-tab;
+    in property <bool> thumbs;
+
+    // the "Save to playlist" sheet
+    in-out property <bool> saving;
+
+    callback go(string);
+    callback back();
+    callback search(string);
+    callback set-kind(int);
+    callback set-order(int);
+    callback forget-search(int);
+    callback clear-searches();
+    callback open-video(string);
+    callback open-channel(string);
+    callback open-list(string, bool);
+    // the next page of: trending, found, comments, channel, list
+    callback more(string);
+    callback refresh();
+    callback play();
+    callback share();
+    callback toggle-sub();
+    callback toggle-later();
+    callback save-to(int);
+    callback new-list(string);
+    callback delete-list();
+    callback remove-from-list(int);
+    callback set-group(string);
+    callback pick-group(int);
+    callback set-channel-tab(int);
+    callback remove-watched(int);
+    callback clear-history();
+    callback set-history-range(int);
+    callback add-word(string, bool);
+    callback remove-word(int);
+    callback add-blocked(string);
+    callback remove-blocked(int);
+    callback block-channel();
+    callback add-comment-word(string, bool);
+    callback remove-comment-word(int);
+    callback add-comment-user(string);
+    callback remove-comment-user(int);
+    callback set-min-likes(int);
+    // shorts, paid, safe, thumbs
+    callback set-switch(string, bool);
+    callback set-start-tab(int);
+    callback save-key(string);
+    callback save-region(string);
+    // key-help, console, terms, privacy, api-terms
+    callback open-link(string);
+    // the app came on screen (the first time it reads the library and loads its start tab)
+    callback opened();
+}
+
+// ---- small parts ----
+
+component Thumb inherits Rectangle {
+    in property <image> img;
+    in property <int> hue;
+    in property <string> duration;
+    in property <bool> live;
+    border-radius: 12px;
+    clip: true;
+    background: mod(root.hue, 3) == 0 ? Theme.container-high : mod(root.hue, 3) == 1 ? Theme.container-highest : Theme.secondary-container;
+    if root.img.width == 0: Icon { d: Icons.video; size: min(root.height * 0.36, 40px); tint: Theme.on-surface-variant; }
+    if root.img.width > 0: Image { width: parent.width; height: parent.height; source: root.img; image-fit: cover; }
+    if root.duration != "": Rectangle {
+        x: parent.width - self.width - 6px; y: parent.height - self.height - 6px;
+        height: 20px; width: dt.preferred-width + 10px; border-radius: 6px;
+        // over a picture: dark and white whatever the theme
+        background: root.live ? Theme.error : #000000c0;
+        dt := Text { text: root.duration; color: root.live ? Theme.on-error : #ffffff; font-size: 12px; font-weight: 600; }
+    }
+}
+
+component Face inherits Rectangle {
+    in property <image> img;
+    in property <string> initial;
+    in property <int> hue;
+    in property <length> size: 44px;
+    width: root.size; height: root.size; border-radius: root.size / 2; clip: true;
+    if root.img.width == 0: Avatar { size: root.size; initial: root.initial; hue: root.hue; }
+    if root.img.width > 0: Image { width: parent.width; height: parent.height; source: root.img; image-fit: cover; }
+}
+
+component Section inherits Text {
+    color: Theme.primary;
+    font-family: Theme.body;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+component Small inherits Text {
+    color: Theme.on-surface-variant;
+    font-family: Theme.body;
+    font-size: 13px;
+    wrap: word-wrap;
+}
+
+// a section title in a column
+component Head inherits Rectangle {
+    in property <string> text;
+    height: 48px;
+    Section { x: 16px; y: parent.height - 30px; width: parent.width - 32px; height: 24px; text: root.text; }
+}
+
+// words that wrap, in a column
+component Para inherits Rectangle {
+    in property <string> text;
+    in property <length> size: 14px;
+    in property <color> tint: Theme.on-surface-variant;
+    height: p.preferred-height + 8px;
+    p := Small { x: 16px; y: 4px; width: parent.width - 32px; text: root.text; font-size: root.size; color: root.tint; }
+}
+
+component MoreButton inherits Rectangle {
+    in property <string> label: @tr("Show more");
+    callback clicked();
+    height: 56px;
+    PillButton { label: root.label; icon: Icons.expand-more; clicked => { root.clicked(); } }
+}
+
+// a big video card for the home lists on a phone
+component VideoCard inherits Rectangle {
+    in property <RpVideo> v;
+    in property <bool> more;
+    in property <string> which;
+    property <length> pic-h: (root.width - 32px) * 9 / 16;
+    height: 16px + root.pic-h + 12px + min(tt.preferred-height, 44px) + 4px + 20px + 16px + (root.more ? 56px : 0px);
+    TouchArea {
+        y: 0px; height: parent.height - (root.more ? 56px : 0px);
+        clicked => { RsPipe.open-video(root.v.id); }
+    }
+    Thumb { x: 16px; y: 16px; width: parent.width - 32px; height: root.pic-h; img: root.v.thumb; hue: root.v.hue; duration: root.v.duration; live: root.v.live; }
+    tt := Text {
+        x: 16px; y: 16px + root.pic-h + 12px; width: parent.width - 32px; height: min(self.preferred-height, 44px);
+        text: root.v.title; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: 600;
+        wrap: word-wrap; overflow: elide;
+    }
+    Small {
+        x: 16px; y: tt.y + tt.height + 4px; width: parent.width - 32px; height: 20px;
+        text: root.v.channel + (root.v.meta != "" ? " · " + root.v.meta : ""); wrap: no-wrap; overflow: elide;
+    }
+    if root.more: MoreButton { y: parent.height - 56px; width: parent.width; clicked => { RsPipe.more(root.which); } }
+}
+
+// a compact video row: lists, search, channels, history
+component VideoRow inherits Rectangle {
+    in property <RpVideo> v;
+    in property <bool> more;
+    in property <string> which;
+    in property <string> header;
+    in property <bool> removable;
+    callback remove();
+    property <length> top: root.header != "" ? 40px : 0px;
+    property <bool> narrow: root.width < 360px;
+    property <length> pic-w: root.narrow ? 112px : 136px;
+    property <length> pad: root.narrow ? 12px : 16px;
+    height: root.top + 96px + (root.more ? 56px : 0px);
+    if root.header != "": Section { x: 16px; y: 14px; text: root.header; }
+    TouchArea {
+        y: root.top; height: 96px;
+        clicked => { RsPipe.open-video(root.v.id); }
+    }
+    Thumb { x: root.pad; y: root.top + (96px - self.height) / 2; width: root.pic-w; height: root.pic-w * 9 / 16; img: root.v.thumb; hue: root.v.hue; duration: root.v.duration; live: root.v.live; }
+    property <length> tx: root.pad + root.pic-w + 12px;
+    property <length> tw: root.width - root.tx - (root.removable ? (root.narrow ? 44px : 56px) : root.pad);
+    t1 := Text {
+        x: root.tx; y: root.top + 10px; width: root.tw; height: min(self.preferred-height, 40px);
+        text: root.v.title; color: Theme.on-surface; font-family: Theme.body; font-size: 15px; font-weight: 600;
+        wrap: word-wrap; overflow: elide;
+    }
+    Small { x: root.tx; y: t1.y + t1.height + 2px; width: root.tw; height: 18px; text: root.v.channel; wrap: no-wrap; overflow: elide; }
+    Small { x: root.tx; y: t1.y + t1.height + 20px; width: root.tw; height: 18px; text: root.v.meta; wrap: no-wrap; overflow: elide; }
+    if root.removable: RoundButton {
+        x: root.width - self.width - 4px; y: root.top + (96px - self.height) / 2; size: root.narrow ? 40px : 44px; icon: Icons.close; tint: Theme.on-surface-variant;
+        clicked => { root.remove(); }
+    }
+    if root.more: MoreButton { y: root.top + 96px; width: parent.width; clicked => { RsPipe.more(root.which); } }
+}
+
+component ChannelRow inherits Rectangle {
+    in property <RpChannel> c;
+    height: 72px;
+    TouchArea { clicked => { RsPipe.open-channel(root.c.id); } }
+    Face { x: 16px; y: 12px; size: 48px; img: root.c.avatar; initial: root.c.initial; hue: root.c.hue; }
+    Text {
+        x: 80px; y: root.c.meta != "" ? 14px : 0px; width: root.width - 128px; height: root.c.meta != "" ? 24px : root.height;
+        vertical-alignment: center;
+        text: root.c.name; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: 600; overflow: elide;
+    }
+    if root.c.meta != "": Small { x: 80px; y: 38px; width: root.width - 128px; height: 20px; text: root.c.meta; wrap: no-wrap; overflow: elide; }
+    if root.c.subscribed: Icon { x: root.width - 40px; d: Icons.check; size: 20px; tint: Theme.primary; }
+}
+
+component ListItemRow inherits Rectangle {
+    in property <RpList> l;
+    in property <bool> more;
+    in property <string> which;
+    height: 84px + (root.more ? 56px : 0px);
+    TouchArea { y: 0px; height: 84px; clicked => { RsPipe.open-list(root.l.id, root.l.local); } }
+    Thumb { x: 16px; y: 10px; width: 112px; height: 64px; img: root.l.thumb; hue: root.l.hue; }
+    Rectangle {
+        x: 16px + 112px - 36px; y: 10px; width: 36px; height: 64px; border-radius: 12px;
+        background: #000000a0;
+        Icon { d: root.l.id == "later" ? Icons.clock : Icons.tabs; size: 20px; tint: #ffffff; }
+    }
+    Text {
+        x: 140px; y: 18px; width: root.width - 156px; height: 24px;
+        text: root.l.title; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: 600; overflow: elide;
+    }
+    Small { x: 140px; y: 44px; width: root.width - 156px; height: 20px; text: root.l.meta; wrap: no-wrap; overflow: elide; }
+    if root.more: MoreButton { y: 84px; width: parent.width; clicked => { RsPipe.more(root.which); } }
+}
+
+component ItemRow inherits Rectangle {
+    in property <RpItem> it;
+    in property <bool> more;
+    height: (root.it.kind == 0 ? 96px : root.it.kind == 1 ? 72px : 84px) + (root.more ? 56px : 0px);
+    if root.it.kind == 0: VideoRow { width: parent.width; v: root.it.video; }
+    if root.it.kind == 1: ChannelRow { width: parent.width; c: root.it.channel; }
+    if root.it.kind == 2: ListItemRow { width: parent.width; l: root.it.list; }
+    if root.more: MoreButton { y: parent.height - 56px; width: parent.width; clicked => { RsPipe.more("found"); } }
+}
+
+component CommentRow inherits Rectangle {
+    in property <RpComment> c;
+    height: 12px + 20px + 4px + txt.preferred-height + 12px;
+    Avatar { x: 16px; y: 12px; size: 36px; initial: root.c.initial; hue: root.c.hue; }
+    Text {
+        x: 64px; y: 12px; width: root.width - 80px; height: 20px;
+        text: root.c.author + (root.c.meta != "" ? "  ·  " + root.c.meta : "");
+        color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; font-weight: 600; overflow: elide;
+    }
+    txt := Text {
+        x: 64px; y: 36px; width: root.width - 80px;
+        text: root.c.text; color: Theme.on-surface; font-family: Theme.body; font-size: 15px; wrap: word-wrap;
+    }
+}
+
+// a word, a rule or a name with its remove button (filters)
+component TagRow inherits Rectangle {
+    in property <string> text;
+    in property <bool> regex;
+    in property <bool> bad;
+    callback remove();
+    height: 52px;
+    Icon { x: 16px; d: root.bad ? Icons.info : root.regex ? Icons.code : Icons.text; size: 20px; tint: root.bad ? Theme.error : Theme.on-surface-variant; }
+    Text {
+        x: 52px; width: root.width - 112px; height: parent.height; vertical-alignment: center;
+        text: root.text; color: root.bad ? Theme.error : Theme.on-surface; font-family: root.regex ? "monospace" : Theme.body; font-size: 15px; overflow: elide;
+    }
+    if root.bad: Small { x: root.width - 156px; width: 96px; height: parent.height; vertical-alignment: center; horizontal-alignment: right; text: @tr("not valid"); color: Theme.error; wrap: no-wrap; }
+    RoundButton { x: root.width - 56px; y: 4px; size: 44px; icon: Icons.close; tint: Theme.on-surface-variant; clicked => { root.remove(); } }
+}
+
+// a field with an add button (and the regular-expression choice)
+component AddRow inherits Rectangle {
+    in property <string> placeholder;
+    in property <bool> with-regex;
+    callback add(string, bool);
+    property <bool> regex;
+    height: 56px + (root.with-regex ? 40px : 0px);
+    f := Field {
+        x: 16px; y: 4px; width: root.width - 88px; height: 48px;
+        placeholder: root.placeholder;
+        accepted(t) => { root.add(t, root.regex); f.text = ""; }
+    }
+    RoundButton {
+        x: root.width - 64px; y: 6px; size: 44px; icon: Icons.plus; fill: Theme.secondary-container; tint: Theme.on-secondary-container;
+        clicked => { root.add(f.text, root.regex); f.text = ""; }
+    }
+    if root.with-regex: Chip { x: 16px; y: 58px; label: @tr("Regular expression"); selected: root.regex; clicked => { root.regex = !root.regex; } }
+}
+
+component SwitchRow inherits Rectangle {
+    in property <string> label;
+    in property <string> detail;
+    in property <bool> on;
+    callback toggled(bool);
+    height: root.detail != "" ? 72px : 56px;
+    Text {
+        x: 16px; y: root.detail != "" ? 14px : 0px; width: root.width - 100px; height: root.detail != "" ? 22px : root.height;
+        vertical-alignment: center; text: root.label; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; overflow: elide;
+    }
+    if root.detail != "": Small { x: 16px; y: 38px; width: root.width - 100px; height: 20px; text: root.detail; wrap: no-wrap; overflow: elide; }
+    Switch { x: root.width - self.width - 16px; on: root.on; toggled(v) => { root.toggled(v); } }
+}
+
+// the bar of a screen: back, a title, and actions given by the screen
+component Bar inherits Rectangle {
+    in property <string> title;
+    in property <bool> back: true;
+    y: 0px;
+    height: 64px;
+    if root.back: RoundButton { x: 4px; y: 8px; icon: Icons.back; tint: Theme.on-surface; clicked => { RsPipe.back(); } }
+    Text {
+        x: root.back ? 60px : 16px; width: root.width - self.x - 112px; height: parent.height; vertical-alignment: center;
+        text: root.title; color: Theme.on-surface; font-family: Theme.display; font-size: 22px; font-weight: 500; overflow: elide;
+    }
+    @children
+}
+
+component Notice inherits Rectangle {
+    height: RsPipe.notice != "" ? nt.preferred-height + 24px : 0px;
+    visible: RsPipe.notice != "";
+    clip: true;
+    Rectangle {
+        x: 12px; y: 4px; width: parent.width - 24px; height: parent.height - 8px; border-radius: 16px;
+        background: Theme.secondary-container;
+        nt := Text {
+            x: 16px; width: parent.width - 32px; text: RsPipe.notice; color: Theme.on-secondary-container;
+            font-family: Theme.body; font-size: 14px; wrap: word-wrap;
+        }
+    }
+}
+
+// no key yet: what to do, in words
+component NoKey inherits Rectangle {
+    Card {
+        x: 16px; y: 16px; width: parent.width - 32px; height: col.preferred-height + 40px;
+        col := VerticalLayout {
+            padding: 20px; spacing: 12px;
+            Icon { d: Icons.password; size: 36px; tint: Theme.primary; horizontal-stretch: 0; }
+            Text { text: @tr("Add your YouTube API key"); color: Theme.on-surface; font-family: Theme.display; font-size: 22px; wrap: word-wrap; }
+            Small { text: @tr("RSPipe talks to YouTube through its official API, with a free key of your own from Google Cloud. It stays on this phone."); font-size: 15px; }
+            HorizontalLayout {
+                alignment: start;
+                PillButton { label: @tr("Open Settings"); icon: Icons.gear; solid: true; clicked => { RsPipe.go("settings"); } }
+            }
+        }
+    }
+}
+
+// ---- the pages ----
+
+component HomeList inherits Rectangle {
+    in property <bool> wide;
+    in property <[RpVideo]> videos;
+    in property <bool> has-more;
+    in property <string> which;
+    if !RsPipe.has-key: NoKey { width: parent.width; height: parent.height; }
+    if RsPipe.has-key && root.videos.length == 0 && !RsPipe.busy && root.which == "feed": EmptyState {
+        width: parent.width; height: parent.height;
+        icon: Icons.users; title: RsPipe.subs.length == 0 ? @tr("No subscriptions yet") : @tr("Nothing new");
+        hint: RsPipe.subs.length == 0 ? @tr("Subscribe to channels and their new videos show up here") : @tr("Tap refresh to look again");
+    }
+    if RsPipe.has-key && root.videos.length == 0 && !RsPipe.busy && root.which == "trending": EmptyState {
+        width: parent.width; height: parent.height; icon: Icons.bolt; title: @tr("Nothing here yet"); hint: @tr("Check the internet, then refresh");
+    }
+    if RsPipe.has-key && root.videos.length > 0 && !root.wide: ListView {
+        width: parent.width; height: parent.height;
+        for v[i] in root.videos: VideoCard { v: v; which: root.which; more: root.has-more && i == root.videos.length - 1; }
+    }
+    if RsPipe.has-key && root.videos.length > 0 && root.wide: ListView {
+        width: parent.width; height: parent.height;
+        for v[i] in root.videos: VideoRow { v: v; which: root.which; more: root.has-more && i == root.videos.length - 1; }
+    }
+}
+
+component LibraryPage inherits Rectangle {
+    Segmented {
+        x: 16px; y: 8px; width: parent.width - 32px;
+        items: [@tr("Subscriptions"), @tr("Playlists")];
+        selected <=> RsPipe.library-tab;
+    }
+    if RsPipe.library-tab == 0 && RsPipe.subs.length == 0 && RsPipe.group == 0: EmptyState {
+        y: 64px; width: parent.width; height: parent.height - 64px;
+        icon: Icons.users; title: @tr("No subscriptions yet"); hint: @tr("Open a channel and tap Subscribe. No Google account needed: they stay on this phone");
+    }
+    if RsPipe.library-tab == 0 && (RsPipe.subs.length > 0 || RsPipe.group > 0): Rectangle {
+        y: 60px; height: parent.height - 60px;
+        Flickable {
+            y: 0px; height: 48px; content-width: chips.preferred-width + 32px;
+            chips := HorizontalLayout {
+                x: 16px; spacing: 8px; alignment: start; padding-top: 8px; padding-bottom: 8px;
+                for g[i] in RsPipe.groups: Chip { label: g; selected: RsPipe.group == i; clicked => { RsPipe.pick-group(i); } }
+            }
+        }
+        ListView {
+            y: 48px; height: parent.height - 48px;
+            for c in RsPipe.subs: ChannelRow { c: c; }
+        }
+    }
+    if RsPipe.library-tab == 1: ListView {
+        y: 60px; height: parent.height - 60px;
+        for l in RsPipe.lists: ListItemRow { l: l; }
+    }
+}
+
+component SearchPage inherits Rectangle {
+    Rectangle {
+        y: 0px; height: 64px;
+        RoundButton { x: 4px; y: 8px; icon: Icons.back; tint: Theme.on-surface; clicked => { RsPipe.back(); } }
+        q := Field {
+            x: 60px; y: 8px; width: parent.width - 76px; height: 48px;
+            placeholder: @tr("Search YouTube");
+            text: RsPipe.query;
+            accepted(t) => { RsPipe.search(t); }
+        }
+    }
+    if !RsPipe.searched: Rectangle {
+        y: 64px; height: parent.height - 64px;
+        if RsPipe.searches.length == 0: EmptyState { icon: Icons.search; title: @tr("Search videos, channels and playlists"); hint: @tr("Each search uses 100 of the key's 10,000 daily units"); }
+        if RsPipe.searches.length > 0: Rectangle {
+            Section { x: 16px; y: 12px; text: @tr("Your searches"); }
+            Text {
+                x: parent.width - 116px; y: 6px; width: 100px; height: 32px; horizontal-alignment: right; vertical-alignment: center;
+                text: @tr("Clear all"); color: Theme.primary; font-family: Theme.body; font-size: 14px; font-weight: 600;
+                TouchArea { clicked => { RsPipe.clear-searches(); } }
+            }
+            ListView {
+                y: 44px; height: parent.height - 44px;
+                for s[i] in RsPipe.searches: Rectangle {
+                    height: 52px;
+                    TouchArea { clicked => { RsPipe.search(s); } }
+                    Icon { x: 16px; d: Icons.history; size: 22px; tint: Theme.on-surface-variant; }
+                    Text { x: 56px; width: parent.width - 112px; height: parent.height; vertical-alignment: center; text: s; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; overflow: elide; }
+                    RoundButton { x: parent.width - 56px; y: 4px; size: 44px; icon: Icons.close; tint: Theme.on-surface-variant; clicked => { RsPipe.forget-search(i); } }
+                }
+            }
+        }
+    }
+    if RsPipe.searched: Rectangle {
+        y: 64px; height: parent.height - 64px;
+        Flickable {
+            y: 0px; height: 48px; content-width: kinds.preferred-width + 32px;
+            kinds := HorizontalLayout {
+                x: 16px; spacing: 8px; alignment: start; padding-top: 8px; padding-bottom: 8px;
+                for k[i] in [@tr("All"), @tr("Videos"), @tr("Channels"), @tr("Playlists")]: Chip { label: k; selected: RsPipe.kind == i; clicked => { RsPipe.set-kind(i); } }
+            }
+        }
+        Flickable {
+            y: 44px; height: 44px; content-width: orders.preferred-width + 32px;
+            orders := HorizontalLayout {
+                x: 16px; spacing: 8px; alignment: start; padding-top: 4px; padding-bottom: 8px;
+                for o[i] in [@tr("Relevance"), @tr("Newest"), @tr("Most viewed")]: Chip { label: o; selected: RsPipe.order == i; clicked => { RsPipe.set-order(i); } }
+            }
+        }
+        Notice { y: 88px; width: parent.width; }
+        ListView {
+            y: 88px + (RsPipe.notice != "" ? 60px : 0px); height: parent.height - self.y;
+            for it[i] in RsPipe.found: ItemRow { it: it; more: RsPipe.found-more && i == RsPipe.found.length - 1; }
+        }
+        if RsPipe.found.length == 0 && !RsPipe.busy && RsPipe.notice == "": EmptyState { y: 88px; height: parent.height - 88px; icon: Icons.search; title: @tr("No results"); hint: @tr("Try other words or another type"); }
+    }
+}
+
+component HistoryPage inherits Rectangle {
+    Bar { title: @tr("History"); }
+    Segmented {
+        x: 16px; y: 68px; width: parent.width - 32px;
+        items: [@tr("Watched"), @tr("Searches")];
+        selected <=> RsPipe.history-tab;
+    }
+    if RsPipe.history-tab == 0: Rectangle {
+        y: 120px; height: parent.height - 120px;
+        Flickable {
+            y: 0px; height: 48px; content-width: ranges.preferred-width + 32px;
+            ranges := HorizontalLayout {
+                x: 16px; spacing: 8px; alignment: start; padding-top: 8px; padding-bottom: 8px;
+                for r[i] in [@tr("All"), @tr("Today"), @tr("This week"), @tr("This month")]: Chip { label: r; selected: RsPipe.history-range == i; clicked => { RsPipe.set-history-range(i); } }
+            }
+        }
+        if RsPipe.history.length == 0: EmptyState { y: 48px; height: parent.height - 48px; icon: Icons.history; title: @tr("Nothing watched here"); hint: @tr("Videos you play show up here, on this phone only"); }
+        ListView {
+            y: 48px; height: parent.height - 48px - 56px;
+            for w[i] in RsPipe.history: VideoRow { v: w.video; header: w.header; removable: true; remove => { RsPipe.remove-watched(i); } }
+        }
+        Rectangle {
+            y: parent.height - 56px; height: 56px;
+            PillButton { label: @tr("Clear history"); icon: Icons.trash; clicked => { RsPipe.clear-history(); } }
+        }
+    }
+    if RsPipe.history-tab == 1: Rectangle {
+        y: 120px; height: parent.height - 120px;
+        if RsPipe.searches.length == 0: EmptyState { icon: Icons.search; title: @tr("No searches"); hint: ""; }
+        ListView {
+            y: 0px; height: parent.height - 56px;
+            for s[i] in RsPipe.searches: Rectangle {
+                height: 52px;
+                TouchArea { clicked => { RsPipe.search(s); } }
+                Icon { x: 16px; d: Icons.history; size: 22px; tint: Theme.on-surface-variant; }
+                Text { x: 56px; width: parent.width - 112px; height: parent.height; vertical-alignment: center; text: s; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; overflow: elide; }
+                RoundButton { x: parent.width - 56px; y: 4px; size: 44px; icon: Icons.close; tint: Theme.on-surface-variant; clicked => { RsPipe.forget-search(i); } }
+            }
+        }
+        Rectangle {
+            y: parent.height - 56px; height: 56px;
+            PillButton { label: @tr("Clear searches"); icon: Icons.trash; clicked => { RsPipe.clear-searches(); } }
+        }
+    }
+}
+
+component FiltersPage inherits Rectangle {
+    Bar { title: @tr("Filters"); }
+    Flickable {
+        y: 64px; height: parent.height - 64px;
+        content-height: col.preferred-height;
+        col := VerticalLayout {
+            padding-bottom: 24px;
+            Head { text: @tr("Videos"); }
+            SwitchRow { label: @tr("Hide Shorts"); detail: @tr("Videos of a minute or less"); on: RsPipe.hide-shorts; toggled(v) => { RsPipe.set-switch("shorts", v); } }
+            SwitchRow { label: @tr("Hide paid promotions"); detail: @tr("Videos that say they include one"); on: RsPipe.hide-paid; toggled(v) => { RsPipe.set-switch("paid", v); } }
+            Head { text: @tr("Hide videos whose title has"); }
+            for r[i] in RsPipe.words: TagRow { text: r.text; regex: r.regex; bad: r.bad; remove => { RsPipe.remove-word(i); } }
+            AddRow { placeholder: @tr("A word, or a regular expression"); with-regex: true; add(t, re) => { RsPipe.add-word(t, re); } }
+            Head { text: @tr("Hide these channels"); }
+            for c[i] in RsPipe.blocked: TagRow { text: c; remove => { RsPipe.remove-blocked(i); } }
+            AddRow { placeholder: @tr("Channel name or id"); add(t, re) => { RsPipe.add-blocked(t); } }
+            Head { text: @tr("Hide comments with"); }
+            for r[i] in RsPipe.comment-words: TagRow { text: r.text; regex: r.regex; bad: r.bad; remove => { RsPipe.remove-comment-word(i); } }
+            AddRow { placeholder: @tr("A word, or a regular expression"); with-regex: true; add(t, re) => { RsPipe.add-comment-word(t, re); } }
+            Head { text: @tr("Hide comments by"); }
+            for u[i] in RsPipe.comment-users: TagRow { text: u; remove => { RsPipe.remove-comment-user(i); } }
+            AddRow { placeholder: @tr("A user's name"); add(t, re) => { RsPipe.add-comment-user(t); } }
+            Rectangle {
+                height: 64px;
+                Text {
+                    x: 16px; width: parent.width - 176px; height: parent.height; vertical-alignment: center; wrap: word-wrap;
+                    text: @tr("Hide comments with fewer likes than"); color: Theme.on-surface; font-family: Theme.body; font-size: 16px;
+                }
+                RoundButton { x: parent.width - 152px; y: 10px; size: 44px; icon: Icons.down; outlined: true; tint: Theme.on-surface; clicked => { RsPipe.set-min-likes(RsPipe.min-likes - 1); } }
+                Text { x: parent.width - 104px; width: 48px; height: parent.height; horizontal-alignment: center; vertical-alignment: center; text: RsPipe.min-likes; color: Theme.on-surface; font-family: Theme.display; font-size: 18px; }
+                RoundButton { x: parent.width - 60px; y: 10px; size: 44px; icon: Icons.up; outlined: true; tint: Theme.on-surface; clicked => { RsPipe.set-min-likes(RsPipe.min-likes + 1); } }
+            }
+        }
+    }
+}
+
+component SettingsPage inherits Rectangle {
+    Bar { title: @tr("Settings"); }
+    Flickable {
+        y: 64px; height: parent.height - 64px;
+        content-height: col.preferred-height;
+        col := VerticalLayout {
+            padding-bottom: 24px; spacing: 4px;
+            Head { text: @tr("YouTube API key"); }
+            Rectangle {
+                height: 52px;
+                Icon { x: 16px; d: Icons.password; size: 22px; tint: Theme.on-surface-variant; }
+                Text {
+                    x: 56px; width: parent.width - 72px; height: parent.height; vertical-alignment: center; overflow: elide;
+                    text: RsPipe.key-shown != "" ? RsPipe.key-shown : @tr("No key yet");
+                    color: RsPipe.key-shown != "" ? Theme.on-surface : Theme.on-surface-variant; font-family: Theme.body; font-size: 16px;
+                }
+            }
+            Rectangle {
+                height: 56px;
+                k := Field {
+                    x: 16px; y: 4px; width: parent.width - 120px; height: 48px;
+                    placeholder: @tr("Paste a key");
+                    kind: InputType.password;
+                    accepted(t) => { RsPipe.save-key(t); k.text = ""; }
+                }
+                PillButton { x: parent.width - self.width - 16px; y: 8px; label: @tr("Save"); solid: true; clicked => { RsPipe.save-key(k.text); k.text = ""; } }
+            }
+            Para {
+                text: @tr("1. Open Google Cloud and make a project (free).\n2. Turn on \"YouTube Data API v3\" for it.\n3. Credentials, Create credentials, API key. Paste it here.\nThe key is yours: it stays on this phone and goes only to YouTube.");
+            }
+            HorizontalLayout {
+                padding-left: 16px; padding-top: 8px; spacing: 8px; alignment: start;
+                PillButton { label: @tr("Open Google Cloud"); icon: Icons.link; clicked => { RsPipe.open-link("console"); } }
+                PillButton { label: @tr("Help"); icon: Icons.help; clicked => { RsPipe.open-link("key-help"); } }
+            }
+            Head { text: @tr("Videos"); }
+            Rectangle {
+                height: 64px;
+                Text { x: 16px; width: parent.width - 200px; height: parent.height; vertical-alignment: center; text: @tr("Trending in"); color: Theme.on-surface; font-family: Theme.body; font-size: 16px; }
+                r := Field {
+                    x: parent.width - 176px; y: 8px; width: 80px; height: 48px;
+                    placeholder: RsPipe.region;
+                    accepted(t) => { RsPipe.save-region(t); r.text = ""; }
+                }
+                PillButton { x: parent.width - self.width - 16px; y: 12px; label: @tr("Set"); clicked => { RsPipe.save-region(r.text); r.text = ""; } }
+            }
+            SwitchRow { label: @tr("Safe search"); detail: @tr("Leave out results for adults"); on: RsPipe.safe; toggled(v) => { RsPipe.set-switch("safe", v); } }
+            SwitchRow { label: @tr("Load pictures"); detail: @tr("Off: lists without thumbnails, less data"); on: RsPipe.thumbs; toggled(v) => { RsPipe.set-switch("thumbs", v); } }
+            Rectangle {
+                height: 96px;
+                Text { x: 16px; y: 8px; height: 28px; text: @tr("Start on"); color: Theme.on-surface; font-family: Theme.body; font-size: 16px; }
+                Segmented {
+                    x: 16px; y: 44px; width: parent.width - 32px;
+                    items: [@tr("Trending"), @tr("Feed"), @tr("Library")];
+                    selected: RsPipe.start-tab;
+                    picked(i) => { RsPipe.set-start-tab(i); }
+                }
+            }
+            ListRow { icon: Icons.tune; label: @tr("Filters"); detail: @tr("Words, channels, Shorts, comments"); chevron: true; clicked => { RsPipe.go("filters"); } }
+            Head { text: @tr("About"); }
+            Para {
+                text: @tr("RSPipe uses YouTube's official API. Videos play in YouTube's own player, in the browser. Not made by YouTube or Google.");
+            }
+            ListRow { icon: Icons.doc; label: @tr("YouTube Terms of Service"); chevron: true; clicked => { RsPipe.open-link("terms"); } }
+            ListRow { icon: Icons.privacy; label: @tr("Google Privacy Policy"); chevron: true; clicked => { RsPipe.open-link("privacy"); } }
+            ListRow { icon: Icons.doc; label: @tr("YouTube API Services Terms"); chevron: true; clicked => { RsPipe.open-link("api-terms"); } }
+        }
+    }
+}
+
+// ---- the details ----
+
+component VideoPage inherits Rectangle {
+    in property <bool> wide;
+    property <bool> expanded;
+    property <bool> narrow: root.width < 360px;
+    Bar {
+        title: "";
+        RoundButton { x: parent.width - 56px; y: 8px; icon: Icons.share; tint: Theme.on-surface; clicked => { RsPipe.share(); } }
+    }
+    Flickable {
+        y: 64px; height: parent.height - 64px;
+        content-height: col.preferred-height;
+        col := VerticalLayout {
+            padding-bottom: 24px;
+            Rectangle {
+                height: (root.width - 32px) * 9 / 16 + 8px;
+                Thumb { x: 16px; y: 0px; width: parent.width - 32px; height: parent.height - 8px; img: RsPipe.video.thumb; hue: RsPipe.video.hue; duration: RsPipe.video.duration; live: RsPipe.video.live; }
+                RoundButton { size: 64px; icon-size: 36px; icon: Icons.play-f; fill: Theme.primary; tint: Theme.on-primary; clicked => { RsPipe.play(); } }
+            }
+            Para { text: RsPipe.video.title; size: 20px; tint: Theme.on-surface; }
+            Para { text: RsPipe.video-stats; }
+            Rectangle {
+                height: root.narrow ? 116px : 72px;
+                TouchArea { x: 0px; y: 0px; width: root.narrow ? parent.width : parent.width - 150px; height: 72px; clicked => { RsPipe.open-channel(RsPipe.video-channel.id); } }
+                Face { x: 16px; y: 14px; size: 44px; img: RsPipe.video-channel.avatar; initial: RsPipe.video-channel.initial; hue: RsPipe.video-channel.hue; }
+                Text { x: 72px; y: 14px; width: parent.width - (root.narrow ? 88px : 220px); height: 22px; text: RsPipe.video-channel.name; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: 600; overflow: elide; }
+                Small { x: 72px; y: 38px; width: parent.width - (root.narrow ? 88px : 220px); height: 20px; text: RsPipe.video-channel.meta; wrap: no-wrap; overflow: elide; }
+                PillButton {
+                    x: root.narrow ? 72px : parent.width - self.width - 16px; y: root.narrow ? 66px : 16px;
+                    label: RsPipe.video-channel.subscribed ? @tr("Subscribed") : @tr("Subscribe");
+                    solid: !RsPipe.video-channel.subscribed; active: RsPipe.video-channel.subscribed;
+                    clicked => { RsPipe.toggle-sub(); }
+                }
+            }
+            Flickable {
+                height: 52px; content-width: acts.preferred-width + 32px;
+                acts := HorizontalLayout {
+                    x: 16px; spacing: 8px; alignment: start; padding-top: 6px; padding-bottom: 6px;
+                    PillButton { label: @tr("Play"); icon: Icons.play-f; solid: true; clicked => { RsPipe.play(); } }
+                    PillButton { label: @tr("Watch later"); icon: RsPipe.video-later ? Icons.check : Icons.clock; active: RsPipe.video-later; clicked => { RsPipe.toggle-later(); } }
+                    PillButton { label: @tr("Save"); icon: Icons.plus; clicked => { RsPipe.saving = true; } }
+                    PillButton { label: @tr("Share"); icon: Icons.share; clicked => { RsPipe.share(); } }
+                }
+            }
+            if RsPipe.video-desc != "": Rectangle {
+                height: desc.height + 24px + 28px;
+                Rectangle {
+                    x: 16px; y: 8px; width: parent.width - 32px; height: parent.height - 16px; border-radius: 16px;
+                    background: Theme.container-low;
+                    desc := Text {
+                        x: 14px; y: 10px; width: parent.width - 28px;
+                        height: root.expanded ? self.preferred-height : min(self.preferred-height, 60px);
+                        text: RsPipe.video-desc; color: Theme.on-surface; font-family: Theme.body; font-size: 14px; wrap: word-wrap; overflow: elide;
+                    }
+                    Text {
+                        x: 14px; y: parent.height - 26px; height: 20px;
+                        text: root.expanded ? @tr("Less") : @tr("More"); color: Theme.primary; font-family: Theme.body; font-size: 14px; font-weight: 600;
+                    }
+                    TouchArea { clicked => { root.expanded = !root.expanded; } }
+                }
+            }
+            Head { text: @tr("Comments"); }
+            if RsPipe.comments-note != "": Para { text: RsPipe.comments-note; }
+            for c in RsPipe.comments: CommentRow { c: c; }
+            if RsPipe.comments-more: MoreButton { label: @tr("More comments"); clicked => { RsPipe.more("comments"); } }
+        }
+    }
+}
+
+component ChannelPage inherits Rectangle {
+    property <bool> narrow: root.width < 360px;
+    property <length> head: 96px + (root.narrow ? 48px : 0px) + (RsPipe.channel-desc != "" ? 40px : 0px) + (RsPipe.channel.subscribed ? 56px : 0px);
+    Bar {
+        title: "";
+        PillButton { x: parent.width - self.width - 12px; y: 12px; label: @tr("Hide channel"); icon: Icons.shield; clicked => { RsPipe.block-channel(); } }
+    }
+    Face { x: 16px; y: 72px; size: 64px; img: RsPipe.channel.avatar; initial: RsPipe.channel.initial; hue: RsPipe.channel.hue; }
+    Text { x: 92px; y: 74px; width: parent.width - 108px - (root.narrow ? 0px : 130px); height: 28px; text: RsPipe.channel.name; color: Theme.on-surface; font-family: Theme.display; font-size: 20px; font-weight: 500; overflow: elide; }
+    Small { x: 92px; y: 104px; width: parent.width - 108px - (root.narrow ? 0px : 130px); height: 20px; text: RsPipe.channel.meta; wrap: no-wrap; overflow: elide; }
+    PillButton {
+        x: root.narrow ? 92px : parent.width - self.width - 16px; y: root.narrow ? 132px : 82px;
+        label: RsPipe.channel.subscribed ? @tr("Subscribed") : @tr("Subscribe");
+        solid: !RsPipe.channel.subscribed; active: RsPipe.channel.subscribed;
+        clicked => { RsPipe.toggle-sub(); }
+    }
+    if RsPipe.channel-desc != "": Small { x: 16px; y: root.narrow ? 196px : 148px; width: parent.width - 32px; height: 36px; text: RsPipe.channel-desc; overflow: elide; }
+    if RsPipe.channel.subscribed: Flickable {
+        y: 64px + root.head - 56px; height: 52px; content-width: grp.preferred-width + 32px;
+        grp := HorizontalLayout {
+            x: 16px; spacing: 8px; alignment: start; padding-top: 10px; padding-bottom: 10px;
+            Text { text: @tr("Group"); color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; vertical-alignment: center; }
+            for g[i] in RsPipe.groups: Chip {
+                label: i == 0 ? @tr("None") : g;
+                selected: i == 0 ? RsPipe.channel.group == "" : RsPipe.channel.group == g;
+                clicked => { RsPipe.set-group(i == 0 ? "" : g); }
+            }
+            ng := Field { width: 150px; height: 36px; placeholder: @tr("New group"); accepted(t) => { RsPipe.set-group(t); ng.text = ""; } }
+        }
+    }
+    Segmented {
+        x: 16px; y: 64px + root.head + 4px; width: parent.width - 32px;
+        items: [@tr("Videos"), @tr("Playlists")];
+        selected: RsPipe.channel-tab;
+        picked(i) => { RsPipe.set-channel-tab(i); }
+    }
+    property <length> list-y: 64px + root.head + 60px;
+    if RsPipe.channel-tab == 0: ListView {
+        y: root.list-y; height: root.height - root.list-y;
+        for v[i] in RsPipe.channel-videos: VideoRow { v: v; which: "channel"; more: RsPipe.channel-more && i == RsPipe.channel-videos.length - 1; }
+    }
+    if RsPipe.channel-tab == 1: ListView {
+        y: root.list-y; height: root.height - root.list-y;
+        for l[i] in RsPipe.channel-lists: ListItemRow { l: l; which: "channel"; more: RsPipe.channel-more && i == RsPipe.channel-lists.length - 1; }
+    }
+}
+
+component ListPage inherits Rectangle {
+    Bar {
+        title: RsPipe.list.title;
+        if RsPipe.list.local && RsPipe.list.id != "later": RoundButton { x: parent.width - 56px; y: 8px; icon: Icons.trash; tint: Theme.on-surface-variant; clicked => { RsPipe.delete-list(); } }
+    }
+    Small { x: 16px; y: 60px; width: parent.width - 32px; height: 24px; text: RsPipe.list.meta; wrap: no-wrap; overflow: elide; }
+    if RsPipe.list-videos.length == 0 && RsPipe.list.local: EmptyState { y: 88px; height: parent.height - 88px; icon: Icons.tabs; title: @tr("No videos here yet"); hint: @tr("On a video, tap Save or Watch later"); }
+    ListView {
+        y: 88px; height: parent.height - 88px;
+        for v[i] in RsPipe.list-videos: VideoRow {
+            v: v; which: "list"; removable: RsPipe.list.local;
+            more: RsPipe.list-more && i == RsPipe.list-videos.length - 1;
+            remove => { RsPipe.remove-from-list(i); }
+        }
+    }
+}
+
+component SaveSheet inherits Rectangle {
+    BottomSheet {
+        open: RsPipe.saving;
+        sheet-height: min(root.height * 0.7, 120px + (RsPipe.lists.length - 1) * 60px + 72px);
+        closed => { RsPipe.saving = false; }
+        Text { x: 24px; y: 24px; height: 32px; text: @tr("Save to playlist"); color: Theme.on-surface; font-family: Theme.display; font-size: 22px; }
+        Flickable {
+            y: 72px; height: parent.height - 72px - 72px;
+            content-height: rows.preferred-height;
+            rows := VerticalLayout {
+                for l[i] in RsPipe.lists: Rectangle {
+                    height: i == 0 ? 0px : 60px; visible: i > 0;
+                    TouchArea { clicked => { RsPipe.save-to(i - 1); } }
+                    Icon { x: 24px; d: Icons.tabs; size: 22px; tint: Theme.on-surface-variant; }
+                    Text { x: 64px; width: parent.width - 80px; height: parent.height; vertical-alignment: center; text: l.title; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; overflow: elide; }
+                }
+            }
+        }
+        n := Field {
+            x: 24px; y: parent.height - 64px; width: parent.width - 140px; height: 48px;
+            placeholder: @tr("New playlist");
+            accepted(t) => { RsPipe.new-list(t); n.text = ""; }
+        }
+        PillButton { x: parent.width - self.width - 24px; y: parent.height - 60px; label: @tr("Create"); solid: true; clicked => { RsPipe.new-list(n.text); n.text = ""; } }
+    }
+}
+
+// ---- the app ----
+
+// In the shell (shell/ui/main.slint) and in the program's window below
+export component RsPipeApp inherits Rectangle {
+    // room for the shell's status bar, drawn over the app (0 on its own)
+    in property <length> top-inset: 0px;
+    background: Theme.surface;
+    init => { RsPipe.opened(); }
+
+    property <length> top: root.top-inset;
+    property <length> h: root.height - root.top-inset;
+    property <bool> wide: (root.width > root.h && root.width >= 560px) || root.width >= 720px;
+    property <bool> home: RsPipe.page == "trending" || RsPipe.page == "feed" || RsPipe.page == "library";
+    // filters and settings take the whole width when wide
+    property <bool> full: RsPipe.page == "filters" || RsPipe.page == "settings";
+    property <length> rail: root.wide ? 80px : 0px;
+    property <length> left-w: !root.wide ? root.width : root.full ? root.width - root.rail : min(440px, max(280px, (root.width - root.rail) * 0.46));
+    property <bool> menu;
+
+    // the page: a home tab, search, history, filters or settings
+    page := Rectangle {
+        x: root.rail; y: root.top; width: root.left-w; height: root.h;
+        visible: root.wide || RsPipe.detail == "";
+        if root.home: hr := Rectangle {
+            property <length> top: 64px + (RsPipe.notice != "" && RsPipe.page != "library" ? 60px : 0px);
+            property <length> bottom: root.wide ? 0px : 80px;
+            Rectangle {
+                y: 0px; height: 64px;
+                Text {
+                    x: 16px; width: parent.width - 180px; height: parent.height; vertical-alignment: center;
+                    text: "RSPipe"; color: Theme.on-surface; font-family: Theme.display; font-size: 24px; font-weight: 500;
+                }
+                if RsPipe.busy: CheipLoader { x: parent.width - 196px; y: 20px; size: 24px; running: true; tint: Theme.primary; }
+                if RsPipe.page != "library": RoundButton { x: parent.width - 156px; y: 8px; icon: Icons.refresh; tint: Theme.on-surface; clicked => { RsPipe.refresh(); } }
+                RoundButton { x: parent.width - 108px; y: 8px; icon: Icons.search; tint: Theme.on-surface; clicked => { RsPipe.go("search"); } }
+                RoundButton { x: parent.width - 60px; y: 8px; icon: Icons.more; tint: Theme.on-surface; clicked => { root.menu = true; } }
+            }
+            Notice { y: 64px; width: parent.width; }
+            if RsPipe.page == "trending": HomeList { y: hr.top; height: hr.height - hr.top - hr.bottom; wide: root.wide; videos: RsPipe.trending; has-more: RsPipe.trending-more; which: "trending"; }
+            if RsPipe.page == "feed": HomeList { y: hr.top; height: hr.height - hr.top - hr.bottom; wide: root.wide; videos: RsPipe.feed; which: "feed"; }
+            if RsPipe.page == "library": LibraryPage { y: 64px; height: hr.height - 64px - hr.bottom; }
+        }
+        if RsPipe.page == "search": SearchPage { }
+        if RsPipe.page == "history": HistoryPage { }
+        if RsPipe.page == "filters": FiltersPage { }
+        if RsPipe.page == "settings": SettingsPage { }
+    }
+
+    // the tabs: along the bottom on a phone, a rail down the left when wide
+    if root.wide || (root.home && RsPipe.detail == ""): NavBar {
+        x: 0px;
+        y: root.wide ? root.top : root.height - self.height;
+        width: root.wide ? root.rail : root.width;
+        height: root.wide ? root.h : 80px;
+        rail: root.wide;
+        items: [
+            { label: @tr("Trending"), icon: Icons.bolt, icon-f: Icons.bolt-f },
+            { label: @tr("Feed"), icon: Icons.users, icon-f: Icons.users-f },
+            { label: @tr("Library"), icon: Icons.folder, icon-f: Icons.folder-f },
+        ];
+        selected: RsPipe.page == "feed" ? 1 : RsPipe.page == "library" ? 2 : RsPipe.page == "trending" ? 0 : -1;
+        picked(i) => { RsPipe.go(i == 1 ? "feed" : i == 2 ? "library" : "trending"); }
+    }
+
+    // the detail: over the page on a phone, beside it when wide
+    if !root.full || !root.wide: Rectangle {
+        x: root.wide ? root.rail + root.left-w : 0px;
+        y: root.top; height: root.h;
+        width: root.wide ? root.width - root.rail - root.left-w : root.width;
+        visible: root.wide || RsPipe.detail != "";
+        background: root.wide ? Theme.container-low : Theme.surface;
+        if root.wide && RsPipe.detail == "": EmptyState { icon: Icons.video; title: @tr("Pick a video"); hint: @tr("It opens here, next to the list"); }
+        if RsPipe.detail == "video": VideoPage { wide: root.wide; }
+        if RsPipe.detail == "channel": ChannelPage { }
+        if RsPipe.detail == "list": ListPage { }
+    }
+
+    // the menu of the home bar
+    if root.menu: Rectangle {
+        TouchArea { clicked => { root.menu = false; } }
+        Rectangle {
+            x: root.rail + root.left-w - self.width - 8px; y: root.top + 56px; width: 220px; height: 3 * 52px + 16px;
+            border-radius: 16px; background: Theme.container; drop-shadow-blur: 12px; drop-shadow-color: #00000040;
+            VerticalLayout {
+                padding: 8px;
+                ListRow { icon: Icons.history; label: @tr("History"); clicked => { root.menu = false; RsPipe.go("history"); } }
+                ListRow { icon: Icons.tune; label: @tr("Filters"); clicked => { root.menu = false; RsPipe.go("filters"); } }
+                ListRow { icon: Icons.gear; label: @tr("Settings"); clicked => { root.menu = false; RsPipe.go("settings"); } }
+            }
+        }
+    }
+
+    SaveSheet { }
+}
+
+// ---- the window of the program of its own ----
+
+export component RsPipeWindow inherits Window {
+    title: "RSPipe";
+    preferred-width: 360px;
+    preferred-height: 640px;
+    background: Theme.surface;
+    default-font-family: Theme.body;
+    RsPipeApp { }
+}
