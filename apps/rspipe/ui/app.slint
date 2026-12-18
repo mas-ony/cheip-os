@@ -860,13 +860,14 @@ component ListPage inherits Rectangle {
 }
 
 component SaveSheet inherits Rectangle {
-    BottomSheet {
+    // children of the sheet: `parent` is the whole screen, the panel's height is panel-h
+    sheet := BottomSheet {
         open: RsPipe.saving;
         sheet-height: min(root.height * 0.7, 120px + (RsPipe.lists.length - 1) * 60px + 72px);
         closed => { RsPipe.saving = false; }
         Text { x: 24px; y: 24px; height: 32px; text: @tr("Save to playlist"); color: Theme.on-surface; font-family: Theme.display; font-size: 22px; }
         Flickable {
-            y: 72px; height: parent.height - 72px - 72px;
+            y: 72px; height: sheet.panel-h - 72px - 72px;
             content-height: rows.preferred-height;
             rows := VerticalLayout {
                 for l[i] in RsPipe.lists: Rectangle {
@@ -878,11 +879,11 @@ component SaveSheet inherits Rectangle {
             }
         }
         n := Field {
-            x: 24px; y: parent.height - 64px; width: parent.width - 140px; height: 48px;
+            x: 24px; y: sheet.panel-h - 64px; width: parent.width - 140px; height: 48px;
             placeholder: @tr("New playlist");
             accepted(t) => { RsPipe.new-list(t); n.text = ""; }
         }
-        PillButton { x: parent.width - self.width - 24px; y: parent.height - 60px; label: @tr("Create"); solid: true; clicked => { RsPipe.new-list(n.text); n.text = ""; } }
+        PillButton { x: parent.width - self.width - 24px; y: sheet.panel-h - 60px; label: @tr("Create"); solid: true; clicked => { RsPipe.new-list(n.text); n.text = ""; } }
     }
 }
 
