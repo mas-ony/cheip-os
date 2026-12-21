@@ -974,7 +974,7 @@ fn trim_background_apps() {
 /// browser's cookies and history
 fn private_dirs() -> Vec<std::path::PathBuf> {
     let Some(home) = std::env::var_os("HOME").map(std::path::PathBuf::from) else { return Vec::new() };
-    [".local/share/cheip", ".config/cheip", ".local/share/cheip-mail", ".cache/cheip-mail", ".local/share/cheip-novagram", ".local/share/cheip-web", ".cache/cheip-web"]
+    [".local/share/cheip", ".config/cheip", ".local/share/cheip-mail", ".cache/cheip-mail", ".local/share/cheip-novagram", ".local/share/cheip-web", ".cache/cheip-web", ".local/share/cheip-rspipe"]
         .iter()
         .map(|d| home.join(d))
         .filter(|d| d.is_dir())

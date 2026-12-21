@@ -46,7 +46,7 @@ device = [
 # Telefono con Skia (Ganesh GLES) sul pipe MDP: meno CPU per frame di FemtoVG
 device-skia = ["device", "slint/renderer-skia-opengl"]
 # Tutto ciò che parla col sistema: GStreamer, rete, tag audio
-native = ["dep:smithay", "dep:sha2", "dep:ring", "dep:gstreamer", "dep:gstreamer-app", "dep:gstreamer-video", "dep:lofty", "dep:ureq", "dep:libc", "dep:rustls", "dep:webpki-roots", "dep:mailparse", "dep:grammers-client", "dep:grammers-session", "dep:grammers-mtsender", "dep:tokio", "dep:tiny-skia", "dep:flate2", "dep:num-bigint", "dep:sha1", "dep:getrandom", "dep:vte"]
+native = ["dep:smithay", "dep:regex", "dep:sha2", "dep:ring", "dep:gstreamer", "dep:gstreamer-app", "dep:gstreamer-video", "dep:lofty", "dep:ureq", "dep:libc", "dep:rustls", "dep:webpki-roots", "dep:mailparse", "dep:grammers-client", "dep:grammers-session", "dep:grammers-mtsender", "dep:tokio", "dep:tiny-skia", "dep:flate2", "dep:num-bigint", "dep:sha1", "dep:getrandom", "dep:vte"]
 # Demo interattiva nel browser (WebAssembly), con file e media finti incorporati
 web = ["slint/backend-winit", "slint/renderer-femtovg", "dep:wasm-bindgen", "dep:web-sys", "chrono/wasmbind"]
 # Screenshot headless delle schermate
@@ -92,6 +92,8 @@ getrandom = { version = "0.2", optional = true }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"], optional = true }
 webpki-roots = { version = "0.26", optional = true }
 mailparse = { version = "0.16", optional = true }
+# RSPipe (apps/rspipe): its filters written as regular expressions
+regex = { version = "1", default-features = false, features = ["std", "unicode"], optional = true }
 # Novagram (Telegram, MTProto in Rust): the app's own files are in apps/novagram
 grammers-client = { version = "0.12", optional = true }
 grammers-session = { version = "0.12", default-features = false, features = ["serde"], optional = true }

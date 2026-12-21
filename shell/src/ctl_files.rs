@@ -515,6 +515,8 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             }
             Kind::Video => {
                 // Un solo lettore: il video ferma la musica
+                // FORK ONLY: and RSPipe's video, which holds the phone's sound even paused
+                crate::ctl_rspipe::release(&ui);
                 if !ensure_player(&ui, &mut s) {
                     return;
                 }

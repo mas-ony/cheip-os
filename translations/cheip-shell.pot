@@ -35,7 +35,7 @@ msgstr ""
 msgid "Made with the help of {} on GitHub. Thank you!"
 msgstr ""
 
-#: shell/ui/apps.slint:77 apps/novagram/src/tg.rs:326 shell/src/ctl_weather.rs:153
+#: shell/ui/apps.slint:77 apps/rspipe/ui/app.slint:569 apps/novagram/src/tg.rs:326
 msgid "Today"
 msgstr ""
 
@@ -182,7 +182,7 @@ msgstr ""
 msgid "Connecting…"
 msgstr ""
 
-#: shell/ui/audio.slint:100
+#: shell/ui/audio.slint:100 apps/rspipe/src/ui.rs:325
 msgid "LIVE"
 msgstr ""
 
@@ -322,7 +322,7 @@ msgstr ""
 msgid "Settings"
 msgstr ""
 
-#: shell/ui/detox.slint:194 shell/ui/detox.slint:389 shell/src/controller.rs:319
+#: shell/ui/detox.slint:194 shell/ui/detox.slint:389 shell/src/controller.rs:323
 msgid "Detox"
 msgstr ""
 
@@ -726,75 +726,75 @@ msgstr ""
 msgid "Sign out of "
 msgstr ""
 
-#: shell/ui/main.slint:45
+#: shell/ui/main.slint:47
 msgid "Log"
 msgstr ""
 
-#: shell/ui/main.slint:46
+#: shell/ui/main.slint:48
 msgid "What the "
 msgstr ""
 
-#: shell/ui/main.slint:46
+#: shell/ui/main.slint:48
 msgid " is doing, updated every few seconds"
 msgstr ""
 
-#: shell/ui/main.slint:124 shell/ui/settings.slint:360 shell/ui/splash.slint:74
+#: shell/ui/main.slint:126 shell/ui/settings.slint:360 shell/ui/splash.slint:74
 msgid "Cheip OS"
 msgstr ""
 
-#: shell/ui/main.slint:738
+#: shell/ui/main.slint:751
 msgid "Write an answer"
 msgstr ""
 
-#: shell/ui/main.slint:946
+#: shell/ui/main.slint:959
 msgid "Power off"
 msgstr ""
 
-#: shell/ui/main.slint:947 shell/ui/screens.slint:2322
+#: shell/ui/main.slint:960 shell/ui/screens.slint:2322
 msgid "Restart"
 msgstr ""
 
-#: shell/ui/main.slint:948
+#: shell/ui/main.slint:961
 msgid "Lock"
 msgstr ""
 
-#: shell/ui/main.slint:975
+#: shell/ui/main.slint:988
 msgid "Restarting"
 msgstr ""
 
-#: shell/ui/main.slint:975
+#: shell/ui/main.slint:988
 msgid "Powering off"
 msgstr ""
 
-#: shell/ui/main.slint:994 shell/ui/screens.slint:2312 shell/ui/settings.slint:333
+#: shell/ui/main.slint:1007 shell/ui/screens.slint:2312 shell/ui/settings.slint:333
 msgid "Cheip OS "
 msgstr ""
 
-#: shell/ui/main.slint:994
+#: shell/ui/main.slint:1007
 msgid " is ready"
 msgstr ""
 
-#: shell/ui/main.slint:999
+#: shell/ui/main.slint:1012
 msgid "Restart the "
 msgstr ""
 
-#: shell/ui/main.slint:999
+#: shell/ui/main.slint:1012
 msgid " to finish the update. Your apps and data stay as they are."
 msgstr ""
 
-#: shell/ui/main.slint:1004
+#: shell/ui/main.slint:1017
 msgid "Later"
 msgstr ""
 
-#: shell/ui/main.slint:1005 shell/ui/settings.slint:814
+#: shell/ui/main.slint:1018 shell/ui/settings.slint:814
 msgid "Restart now"
 msgstr ""
 
-#: shell/ui/main.slint:1027 shell/ui/screens.slint:964
+#: shell/ui/main.slint:1040 shell/ui/screens.slint:964
 msgid "Charging · "
 msgstr ""
 
-#: shell/ui/main.slint:1027 shell/ui/screens.slint:703 shell/ui/screens.slint:964
+#: shell/ui/main.slint:1040 shell/ui/screens.slint:703 shell/ui/screens.slint:964
 msgid "Charging"
 msgstr ""
 
@@ -834,7 +834,7 @@ msgstr ""
 msgid "Search your messages"
 msgstr ""
 
-#: shell/ui/messages.slint:197
+#: shell/ui/messages.slint:197 apps/rspipe/ui/app.slint:552
 msgid "No results"
 msgstr ""
 
@@ -1158,7 +1158,7 @@ msgstr ""
 msgid "Choose your TV"
 msgstr ""
 
-#: shell/ui/screens.slint:147
+#: shell/ui/screens.slint:147 apps/rspipe/ui/app.slint:824
 msgid "Play"
 msgstr ""
 
@@ -1474,7 +1474,7 @@ msgstr ""
 msgid "Notifications"
 msgstr ""
 
-#: shell/ui/screens.slint:2261 shell/ui/screens.slint:2697
+#: shell/ui/screens.slint:2261 shell/ui/screens.slint:2697 apps/rspipe/ui/app.slint:516
 msgid "Clear all"
 msgstr ""
 
@@ -1562,7 +1562,7 @@ msgstr ""
 msgid "Recent apps, all apps, Android"
 msgstr ""
 
-#: shell/ui/settings.slint:319 shell/src/controller.rs:311 shell/src/ctl_settings.rs:699
+#: shell/ui/settings.slint:319 shell/src/controller.rs:315 shell/src/ctl_settings.rs:699
 msgid "Do Not Disturb"
 msgstr ""
 
@@ -1630,7 +1630,7 @@ msgstr ""
 msgid "PIN, pattern, lock screen shortcuts"
 msgstr ""
 
-#: shell/ui/settings.slint:329 apps/novagram/src/tg.rs:362 shell/src/controller.rs:323
+#: shell/ui/settings.slint:329 apps/novagram/src/tg.rs:362 shell/src/controller.rs:327
 msgid "Location"
 msgstr ""
 
@@ -1714,7 +1714,7 @@ msgstr ""
 msgid "Like pressing a volume key"
 msgstr ""
 
-#: shell/ui/settings.slint:387 shell/src/controller.rs:309 shell/src/ctl_settings.rs:620
+#: shell/ui/settings.slint:387 shell/src/controller.rs:313 shell/src/ctl_settings.rs:620
 msgid "Internet"
 msgstr ""
 
@@ -1838,7 +1838,7 @@ msgstr ""
 msgid "   Brightness"
 msgstr ""
 
-#: shell/ui/settings.slint:539 shell/src/controller.rs:318 shell/src/ctl_settings.rs:717
+#: shell/ui/settings.slint:539 shell/src/controller.rs:322 shell/src/ctl_settings.rs:717
 msgid "Adaptive brightness"
 msgstr ""
 
@@ -1874,7 +1874,7 @@ msgstr ""
 msgid "   Night Light"
 msgstr ""
 
-#: shell/ui/settings.slint:548 shell/src/controller.rs:316 shell/src/ctl_settings.rs:719
+#: shell/ui/settings.slint:548 shell/src/controller.rs:320 shell/src/ctl_settings.rs:719
 msgid "Night Light"
 msgstr ""
 
@@ -1946,7 +1946,7 @@ msgstr ""
 msgid "   Battery Saver"
 msgstr ""
 
-#: shell/ui/settings.slint:637 shell/src/controller.rs:315
+#: shell/ui/settings.slint:637 shell/src/controller.rs:319
 msgid "Battery Saver"
 msgstr ""
 
@@ -2342,7 +2342,7 @@ msgstr ""
 msgid "Next hours"
 msgstr ""
 
-#: shell/ui/weather.slint:105
+#: shell/ui/weather.slint:105 apps/rspipe/ui/app.slint:569 apps/rspipe/src/ui.rs:710
 msgid "This week"
 msgstr ""
 
@@ -2522,7 +2522,7 @@ msgstr ""
 msgid "Groups"
 msgstr ""
 
-#: apps/novagram/ui/app.slint:446
+#: apps/novagram/ui/app.slint:446 apps/rspipe/ui/app.slint:537
 msgid "Channels"
 msgstr ""
 
@@ -2946,6 +2946,418 @@ msgstr ""
 msgid "Discard"
 msgstr ""
 
+#: apps/rspipe/ui/app.slint:224
+msgid "Show more"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:360
+msgid "not valid"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:380
+msgid "Regular expression"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:432
+msgid "Add your YouTube API key"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:433
+msgid "RSPipe talks to YouTube through its official API, with a free key of your own from Google Cloud. It stays on this phone."
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:436
+msgid "Open Settings"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:452 apps/rspipe/ui/app.slint:476
+msgid "No subscriptions yet"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:452
+msgid "Nothing new"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:453
+msgid "Subscribe to channels and their new videos show up here"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:453
+msgid "Tap refresh to look again"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:456
+msgid "Nothing here yet"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:456
+msgid "Check the internet, then refresh"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:471
+msgid "Subscriptions"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:471 apps/rspipe/ui/app.slint:537 apps/rspipe/ui/app.slint:893
+msgid "Playlists"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:476
+msgid "Open a channel and tap Subscribe. No Google account needed: they stay on this phone"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:504
+msgid "Search YouTube"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:511
+msgid "Search videos, channels and playlists"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:511
+msgid "Each search uses 100 of the key's 10,000 daily units"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:513
+msgid "Your searches"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:537 apps/rspipe/ui/app.slint:609 apps/rspipe/ui/app.slint:673
+msgid "Videos"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:544
+msgid "Relevance"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:544
+msgid "Newest"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:544
+msgid "Most viewed"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:552
+msgid "Try other words or another type"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:557 apps/rspipe/ui/app.slint:1042
+msgid "History"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:560
+msgid "Watched"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:560
+msgid "Searches"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:569 apps/rspipe/src/ui.rs:711
+msgid "This month"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:572
+msgid "Nothing watched here"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:572
+msgid "Videos you play show up here, on this phone only"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:579
+msgid "Clear history"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:584
+msgid "No searches"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:597
+msgid "Clear searches"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:603 apps/rspipe/ui/app.slint:696 apps/rspipe/ui/app.slint:1043
+msgid "Filters"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:610
+msgid "Hide Shorts"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:610
+msgid "Videos of a minute or less"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:611
+msgid "Hide paid promotions"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:611
+msgid "Videos that say they include one"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:612
+msgid "Hide videos whose title has"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:614 apps/rspipe/ui/app.slint:620
+msgid "A word, or a regular expression"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:615
+msgid "Hide these channels"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:617
+msgid "Channel name or id"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:618
+msgid "Hide comments with"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:621
+msgid "Hide comments by"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:623
+msgid "A user's name"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:628
+msgid "Hide comments with fewer likes than"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:645
+msgid "YouTube API key"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:651
+msgid "No key yet"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:659
+msgid "Paste a key"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:666
+msgid "1. Open Google Cloud and make a project (free).\n2. Turn on \"YouTube Data API v3\" for it.\n3. Credentials, Create credentials, API key. Paste it here.\nThe key is yours: it stays on this phone and goes only to YouTube."
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:670
+msgid "Open Google Cloud"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:671
+msgid "Help"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:676
+msgid "Trending in"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:682
+msgid "Set"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:684
+msgid "Safe search"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:684
+msgid "Leave out results for adults"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:685
+msgid "Load pictures"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:685
+msgid "Off: lists without thumbnails, less data"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:688
+msgid "Start on"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:691 apps/rspipe/ui/app.slint:1009
+msgid "Trending"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:691 apps/rspipe/ui/app.slint:1010
+msgid "Feed"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:691 apps/rspipe/ui/app.slint:1011
+msgid "Library"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:696
+msgid "Words, channels, Shorts, comments"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:697
+msgid "Playback"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:698
+msgid "Audio only"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:698
+msgid "Just the sound, for less data"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:699
+msgid "Background playback"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:699
+msgid "Plays on with RSPipe hidden"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:700
+msgid "Floating player"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:700
+msgid "A small window over other apps"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:701
+msgid "From other services"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:702
+msgid "DeArrow"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:702
+msgid "Titles without clickbait"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:703
+msgid "Dislike counts"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:703
+msgid "From Return YouTube Dislike"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:704
+msgid "About"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:706
+msgid "RSPipe uses YouTube's official API for its lists and search. Videos play in its own player, with the file found by yt-dlp. DeArrow and Return YouTube Dislike, when on, get each video's ID. Not made by YouTube or Google."
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:708
+msgid "YouTube Terms of Service"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:709
+msgid "Google Privacy Policy"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:710
+msgid "YouTube API Services Terms"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:765
+msgid "Open in the browser"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:805
+msgid "Original title: {}"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:815 apps/rspipe/ui/app.slint:873
+msgid "Subscribed"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:815 apps/rspipe/ui/app.slint:873
+msgid "Subscribe"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:825 apps/rspipe/src/ui.rs:580 apps/rspipe/src/ui.rs:1144
+msgid "Watch later"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:828
+msgid "Downloaded"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:828
+msgid "Download"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:848
+msgid "Less"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:848 shell/src/ctl_settings.rs:835
+msgid "More"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:853
+msgid "Comments"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:856
+msgid "More comments"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:866
+msgid "Hide channel"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:882 apps/novagram/src/tg.rs:1998
+msgid "Group"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:884
+msgid "None"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:888
+msgid "New group"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:914
+msgid "No videos here yet"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:914
+msgid "On a video, tap Download"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:914
+msgid "On a video, tap Save or Watch later"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:931
+msgid "Save to playlist"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:946
+msgid "New playlist"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:949
+msgid "Create"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:1024
+msgid "Pick a video"
+msgstr ""
+
+#: apps/rspipe/ui/app.slint:1024
+msgid "It opens here, next to the list"
+msgstr ""
+
 #: shell/src/calendar.rs
 msgid "January"
 msgstr ""
@@ -3190,7 +3602,7 @@ msgstr ""
 msgid "Dropped pin"
 msgstr ""
 
-#: apps/novagram/src/tg.rs:328
+#: apps/novagram/src/tg.rs:328 apps/rspipe/src/ui.rs:709
 msgid "Yesterday"
 msgstr ""
 
@@ -3406,7 +3818,7 @@ msgstr ""
 msgid "The call engine stopped"
 msgstr ""
 
-#: apps/novagram/src/tg.rs:1390
+#: apps/novagram/src/tg.rs:1390 apps/rspipe/src/ui.rs:189
 msgid "%1 subscribers"
 msgstr ""
 
@@ -3530,10 +3942,6 @@ msgstr ""
 msgid "Sent"
 msgstr ""
 
-#: apps/novagram/src/tg.rs:1998
-msgid "Group"
-msgstr ""
-
 #: apps/novagram/src/tg.rs:2000
 msgid "Bot"
 msgstr ""
@@ -3614,87 +4022,247 @@ msgstr ""
 msgid "Hold the microphone to record, let go to send"
 msgstr ""
 
-#: shell/src/controller.rs:716
+#: apps/rspipe/src/ui.rs:135
+msgid "just now"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:136
+msgid "1 minute ago"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:136
+msgid "%1 minutes ago"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:137
+msgid "1 hour ago"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:137
+msgid "%1 hours ago"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:138
+msgid "1 day ago"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:138
+msgid "%1 days ago"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:139
+msgid "1 week ago"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:139
+msgid "%1 weeks ago"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:140
+msgid "1 month ago"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:140
+msgid "%1 months ago"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:141
+msgid "1 year ago"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:141
+msgid "%1 years ago"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:180
+msgid "1 view"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:181
+msgid "%1 views"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:188
+msgid "1 subscriber"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:194
+msgid "1 video"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:194
+msgid "%1 videos"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:294
+msgid "%1 dislikes (estimate)"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:317
+msgid "Live now"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:321
+msgid "Video no longer available"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:390 apps/rspipe/src/ui.rs:646
+msgid "1 like"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:391 apps/rspipe/src/ui.rs:647
+msgid "%1 likes"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:534
+msgid "RSPipe may not use the network. Allow it in the system's Settings"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:542
+msgid "Type your YouTube API key in Settings to start"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:543
+msgid "YouTube refused the API key. Check it in Settings, and that YouTube Data API v3 is turned on for it"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:544
+msgid "Today's YouTube allowance for this key is used up. It starts again tomorrow"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:545
+msgid "Comments are turned off for this video"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:546
+msgid "YouTube doesn't have this any more"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:547
+msgid "No connection to YouTube. Check the internet and try again"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:548
+msgid "YouTube answered: %1"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:582 apps/rspipe/src/ui.rs:1146 apps/rspipe/src/ui.rs:2190
+msgid "Downloads"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:663
+msgid "Your filters hide all the comments here"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:712
+msgid "Older"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:1052
+msgid "No comments yet"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:1551
+msgid "Downloaded: %1"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:1552
+msgid "The download didn't finish"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:1583
+msgid "This video can't play here"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:1778
+msgid "That doesn't look like an API key: a key has only letters, digits, - and _"
+msgstr ""
+
+#: apps/rspipe/src/ui.rs:1798
+msgid "Type the two letters of a country, like US or IT"
+msgstr ""
+
+#: shell/src/controller.rs:722
 msgid "Couldn't take a screenshot"
 msgstr ""
 
-#: shell/src/controller.rs:744
+#: shell/src/controller.rs:750
 msgid "Couldn't save the screenshot"
 msgstr ""
 
-#: shell/src/controller.rs:1730
+#: shell/src/controller.rs:1736
 msgid "Charging: Battery Saver off"
 msgstr ""
 
-#: shell/src/controller.rs:2691
+#: shell/src/controller.rs:2697
 msgid "Apps updated. The screen comes back in a moment"
 msgstr ""
 
-#: shell/src/controller.rs:2820
+#: shell/src/controller.rs:2826
 msgid "The screen comes back in a moment with the new size"
 msgstr ""
 
-#: shell/src/controller.rs:3300
+#: shell/src/controller.rs:3306
 msgid "Could not change it"
 msgstr ""
 
-#: shell/src/controller.rs:3308
+#: shell/src/controller.rs:3314
 msgid "Android is not part of this system image"
 msgstr ""
 
-#: shell/src/controller.rs:3313
+#: shell/src/controller.rs:3319
 msgid "Android is busy, wait a moment"
 msgstr ""
 
-#: shell/src/controller.rs:3318
+#: shell/src/controller.rs:3324
 msgid "Downloading Android, about 600 MB. Follow it in the notifications"
 msgstr ""
 
-#: shell/src/controller.rs:3328
+#: shell/src/controller.rs:3334
 msgid "Starting Android"
 msgstr ""
 
-#: shell/src/controller.rs:3597
+#: shell/src/controller.rs:3603
 msgid "Three at most: take one off first"
 msgstr ""
 
-#: shell/src/controller.rs:3649
+#: shell/src/controller.rs:3655
 msgid "Add the app from the Store first"
 msgstr ""
 
-#: shell/src/controller.rs:3967
+#: shell/src/controller.rs:3973
 msgid "Give the event a title"
 msgstr ""
 
-#: shell/src/controller.rs:3987
+#: shell/src/controller.rs:3993
 msgid "Event deleted"
 msgstr ""
 
-#: shell/src/controller.rs:310 shell/src/ctl_settings.rs:638
+#: shell/src/controller.rs:314 shell/src/ctl_settings.rs:638
 msgid "Bluetooth"
 msgstr ""
 
-#: shell/src/controller.rs:312
+#: shell/src/controller.rs:316
 msgid "Dark theme"
 msgstr ""
 
-#: shell/src/controller.rs:313
+#: shell/src/controller.rs:317
 msgid "Flashlight"
 msgstr ""
 
-#: shell/src/controller.rs:314 shell/src/ctl_settings.rs:628 shell/src/ctl_settings.rs:628
+#: shell/src/controller.rs:318 shell/src/ctl_settings.rs:628 shell/src/ctl_settings.rs:628
 msgid "Mobile data"
 msgstr ""
 
-#: shell/src/controller.rs:317
+#: shell/src/controller.rs:321
 msgid "Auto-rotate"
 msgstr ""
 
-#: shell/src/controller.rs:320 shell/src/ctl_settings.rs:629
+#: shell/src/controller.rs:324 shell/src/ctl_settings.rs:629
 msgid "Airplane mode"
 msgstr ""
 
-#: shell/src/controller.rs:322
+#: shell/src/controller.rs:326
 msgid "Android"
 msgstr ""
 
@@ -3711,6 +4279,10 @@ msgid "Maps"
 msgstr ""
 
 #: shell/src/controller.rs:159
+msgid "RSPipe"
+msgstr ""
+
+#: shell/src/controller.rs:160
 msgid "Remote"
 msgstr ""
 
@@ -4230,10 +4802,6 @@ msgstr ""
 msgid "Much longer battery. Messages and notifications arrive when the phone wakes up"
 msgstr ""
 
-#: shell/src/ctl_settings.rs:835
-msgid "More"
-msgstr ""
-
 #: shell/src/ctl_settings.rs:836 shell/src/ctl_settings.rs:868
 msgid "Reset options"
 msgstr ""
@@ -4430,11 +4998,11 @@ msgstr ""
 msgid "No GPS signal yet. Try outside or near a window, then tap again"
 msgstr ""
 
-#: shell/src/lib.rs:133
+#: shell/src/lib.rs:135
 msgid "Sesto Calende"
 msgstr ""
 
-#: shell/src/lib.rs:134
+#: shell/src/lib.rs:136
 msgid "Mostly sunny"
 msgstr ""
 

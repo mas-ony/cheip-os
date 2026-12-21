@@ -134,7 +134,7 @@ pub fn when(ts: i64, now: NaiveDateTime) -> String {
 }
 
 /// App di sistema: (id, nome, nel dock)
-pub const SYSTEM_APPS: [(&str, &str, bool); 22] = [
+pub const SYSTEM_APPS: [(&str, &str, bool); 23] = [
     ("phone", "Phone", true),
     ("messages", "Messages", true),
     ("browser", "Browser", true),
@@ -156,6 +156,7 @@ pub const SYSTEM_APPS: [(&str, &str, bool); 22] = [
     ("novagram", "Novagram", false),
     ("maps", "Maps", false),
     ("code", "Code", false),
+    ("rspipe", "RSPipe", false),
     ("remote", "Remote", false),
 ];
 
@@ -173,7 +174,7 @@ pub fn supported(id: &str) -> bool {
 }
 
 /// Cheip apps that start out of the home: installed from the Store
-pub const OPTIONAL_APPS: [&str; 8] = ["music", "radio", "weather", "2048", "tower", "novagram", "maps", "code"];
+pub const OPTIONAL_APPS: [&str; 9] = ["music", "radio", "weather", "2048", "tower", "novagram", "maps", "code", "rspipe"];
 
 /// System apps that stay (no "Uninstall"): calls, texts, the clock and
 /// alarms, plus Settings and the Store (without them nothing could be put back)
@@ -194,6 +195,8 @@ pub fn wipe_app_data(d: &mut crate::store::Data, id: &str) {
         "maps" => crate::ctl_maps::forget(),
         #[cfg(feature = "native")]
         "code" => crate::ctl_code::forget(),
+        #[cfg(feature = "native")]
+        "rspipe" => crate::ctl_rspipe::forget(),
         _ => {}
     }
     let pre = format!("{id}_");
@@ -260,6 +263,7 @@ pub fn glyph(ui: &AppWindow, id: &str) -> SharedString {
         "novagram" => i.get_app_novagram(),
         "maps" => i.get_app_maps(),
         "code" => i.get_app_code(),
+        "rspipe" => i.get_play_f(),
         "linux.amberol" => i.get_music_f(),
         "linux.foliate" => i.get_doc_f(),
         "linux.tuba" => i.get_message_f(),
@@ -700,6 +704,8 @@ pub fn play_system(sound: crate::feedback::Sound, v: f32) {
 /// move the media volume and the panel shows its bar
 fn media_active(ui: &AppWindow) -> bool {
     ui.global::<crate::Audio>().get_active() || ui.global::<Shell>().get_wl_app() || ui.global::<Files>().get_audio_active()
+        // FORK ONLY: RSPipe's own player (the volume keys and panel moved the ring volume)
+        || ui.global::<crate::RsPipe>().get_video_playing()
 }
 
 /// Tasti fisici: arrivano dal thread evdev tramite il ciclo eventi
@@ -4128,6 +4134,8 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     crate::ctl_maps::wire(ui);
     #[cfg(feature = "native")]
     crate::ctl_code::wire(ui);
+    #[cfg(feature = "native")]
+    crate::ctl_rspipe::wire(ui);
     crate::ctl_audio::wire(ui, &st);
     #[cfg(feature = "native")]
     crate::ctl_browser::wire(ui);
