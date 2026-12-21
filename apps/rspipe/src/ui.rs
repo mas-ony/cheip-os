@@ -2003,6 +2003,12 @@ pub fn opened(ui: &Win) {
 /// Removed from the phone: the library goes, with the subscriptions, the
 /// history and the API key
 #[allow(dead_code)] // the shell calls it (shell/src/ctl_rspipe.rs)
+/// FORK ONLY: another player of the shell starts. The phone's sound goes to
+/// one player at a time, and a paused video still holds it
+pub fn release_player(ui: &Win) {
+    stop_video(ui);
+}
+
 pub fn forget() {
     let _ = std::fs::remove_dir_all(super::library::dir());
     with(|st| {

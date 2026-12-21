@@ -309,6 +309,8 @@ mod video {
 
     pub fn open(ui: &Win, path: &str) -> bool {
         close();
+        // FORK ONLY: one player at a time has the phone's sound
+        crate::ctl_rspipe::release(ui);
         let weak = std::sync::Mutex::new(ui.as_weak());
         let p = crate::player::Player::new(720, move |w, h, data| {
             let weak = weak.lock().map(|g| g.clone()).ok();

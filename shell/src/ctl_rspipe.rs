@@ -46,6 +46,11 @@ pub fn wire(ui: &Win) {
 }
 
 /// Removed from the phone: subscriptions, history and the API key go
+/// FORK ONLY: RSPipe's player lets the sound go, for another player
+pub fn release(ui: &Win) {
+    ui::release_player(ui);
+}
+
 pub fn forget() {
     ui::forget();
 }

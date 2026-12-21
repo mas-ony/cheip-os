@@ -214,6 +214,10 @@ pub fn video_thumb(src: &Path, dst: &Path, width: u32) -> Option<u64> {
     let (bin, sink) = video_branch(Some(width)).ok()?;
     playbin.set_property("video-sink", &bin);
     playbin.set_property("audio-sink", gst::ElementFactory::make("fakesink").build().ok()?);
+    // The picture alone, decoded by the CPU. The phone's video chip
+    // (Venus on sdm670) decodes one video at a time: a thumbnail made while
+    // a video starts took it, and the player failed (session error 100e)
+    playbin.set_property_from_str("flags", "video+force-sw-decoders");
     let result = (|| {
         playbin.set_state(gst::State::Paused).ok()?;
         let (res, _, _) = playbin.state(gst::ClockTime::from_seconds(8));
