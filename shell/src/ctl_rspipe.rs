@@ -72,6 +72,20 @@ mod video {
 
     pub fn open(ui: &Win, url: &str) -> bool {
         close();
+        // FORK ONLY: the phone's sound and video chip serve one player at a
+        // time, and a paused one keeps them: the others stop, by their own
+        // Stop (Music and Radio), stop (Files) and close (a Novagram video)
+        let a = ui.global::<crate::Audio>();
+        if a.get_active() {
+            a.invoke_stop();
+        }
+        let f = ui.global::<crate::Files>();
+        if f.get_audio_active() || f.get_viewer() == "video" {
+            f.invoke_stop_audio();
+        }
+        if ui.global::<crate::Nova>().get_video_on() {
+            ui.global::<crate::Nova>().invoke_video_close();
+        }
         let weak = std::sync::Mutex::new(ui.as_weak());
         let p = crate::player::Player::new(720, move |w, h, data| {
             let weak = weak.lock().map(|g| g.clone()).ok();
