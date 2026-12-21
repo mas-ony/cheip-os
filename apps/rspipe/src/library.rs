@@ -24,11 +24,29 @@ pub struct Settings {
     pub start_tab: u8,
     /// pictures in the lists (off saves data)
     pub thumbs: bool,
+    /// FORK ONLY: the player's ways (sound only, on when hidden, in a small window)
+    pub audio_only: bool,
+    pub background: bool,
+    pub floating: bool,
+    /// FORK ONLY: DeArrow's titles and pictures, Return YouTube Dislike's counts
+    pub dearrow: bool,
+    pub dislikes: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { key: String::new(), region: "US".into(), safe: true, start_tab: 0, thumbs: true }
+        Settings {
+            key: String::new(),
+            region: "US".into(),
+            safe: true,
+            start_tab: 0,
+            thumbs: true,
+            audio_only: false,
+            background: false,
+            floating: true,
+            dearrow: true,
+            dislikes: true,
+        }
     }
 }
 
@@ -79,6 +97,18 @@ pub struct Library {
     pub history: Vec<Watched>,
     pub searches: Vec<String>,
     pub filters: Filters,
+    /// FORK ONLY: videos saved on the phone by yt-dlp
+    pub downloads: Vec<Download>,
+}
+
+/// FORK ONLY: a video (or its sound) in a file on the phone
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Download {
+    #[serde(flatten)]
+    pub v: Saved,
+    pub path: String,
+    pub audio: bool,
 }
 
 impl Saved {

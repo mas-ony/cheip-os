@@ -10,6 +10,12 @@ use std::time::Duration;
 
 /// Cheip Web's choice: one file with picture and sound, H.264 up to 480p
 const FORMAT: &str = "18/best[height<=480][vcodec^=avc1][acodec!=none]/best[height<=480][acodec!=none][vcodec!=none]/best";
+/// The sound alone (AAC in an m4a file): less data and no picture to decode
+const AUDIO: &str = "140/bestaudio[ext=m4a]/bestaudio";
+
+fn format(audio: bool) -> &'static str {
+    if audio { AUDIO } else { FORMAT }
+}
 
 /// googlevideo answers 403 to a request for more than a few MB at once, and
 /// to GStreamer's open "Range: bytes=0-" (Cheip Web's notes, 12/2026): the
@@ -34,13 +40,13 @@ pub fn valid_id(id: &str) -> bool {
 
 /// yt-dlp looks the video up: several seconds and a core on a phone, so
 /// only off the interface thread
-pub fn find(id: &str) -> Result<Source, String> {
+pub fn find(id: &str, audio: bool) -> Result<Source, String> {
     if !valid_id(id) {
         return Err("not a YouTube video".into());
     }
     let page = format!("https://www.youtube.com/watch?v={id}");
     let out = std::process::Command::new("timeout")
-        .args(["120", "nice", "-n", "12", "yt-dlp", "--no-playlist", "--no-warnings", "-f", FORMAT])
+        .args(["120", "nice", "-n", "12", "yt-dlp", "--no-playlist", "--no-warnings", "-f", format(audio)])
         .args(["--print", "%(url)s", "--print", "%(http_headers)j", &page])
         .output()
         .map_err(|e| format!("yt-dlp: {e}"))?;
@@ -56,11 +62,69 @@ pub fn find(id: &str) -> Result<Source, String> {
                 .map(|m| m.into_iter().collect())
                 .unwrap_or_default(),
         }),
-        _ => {
-            let err = String::from_utf8_lossy(&out.stderr);
-            let last = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("no answer");
-            Err(last.trim_start_matches("ERROR: ").chars().take(160).collect())
+        _ => Err(last_error(&out.stderr)),
+    }
+}
+
+fn last_error(err: &[u8]) -> String {
+    let err = String::from_utf8_lossy(err);
+    let last = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("no answer");
+    last.trim_start_matches("ERROR: ").chars().take(160).collect()
+}
+
+/// The percent in one of yt-dlp's progress lines (" 42.1%")
+fn percent(line: &str) -> Option<u8> {
+    let n = line.trim().strip_prefix("rspipe")?.trim().strip_suffix('%')?;
+    n.trim().parse::<f32>().ok().map(|f| f.clamp(0.0, 100.0) as u8)
+}
+
+/// Saves the video (or its sound) in `dir` as <id>.<ext>, 1 MB a request
+/// like the player; `progress` hears the percent. Off the interface thread:
+/// minutes on a phone. The file's path when it is done
+pub fn download(id: &str, audio: bool, dir: &std::path::Path, progress: impl Fn(u8)) -> Result<String, String> {
+    use std::process::{Command, Stdio};
+    if !valid_id(id) {
+        return Err("not a YouTube video".into());
+    }
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let page = format!("https://www.youtube.com/watch?v={id}");
+    let out = dir.join("%(id)s.%(ext)s");
+    let mut child = Command::new("nice")
+        .args(["-n", "12", "yt-dlp", "--no-playlist", "--no-warnings", "--no-part", "-f", format(audio)])
+        .args(["--http-chunk-size", "1M", "--newline", "--progress"])
+        .args(["--progress-template", "download:rspipe %(progress._percent_str)s"])
+        .args(["--print", "after_move:filepath", "-o"])
+        .arg(&out)
+        .arg(&page)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("yt-dlp: {e}"))?;
+    let err = child.stderr.take().map(|e| std::thread::spawn(move || {
+        let mut all = Vec::new();
+        let _ = std::io::Read::read_to_end(&mut BufReader::new(e), &mut all);
+        all
+    }));
+    let mut path = String::new();
+    if let Some(o) = child.stdout.take() {
+        for line in BufReader::new(o).lines().map_while(Result::ok) {
+            if let Some(p) = percent(&line) {
+                progress(p);
+            } else if line.starts_with('/') {
+                path = line;
+            }
         }
+    }
+    let ok = child.wait().map(|s| s.success()).unwrap_or(false);
+    let err = err.and_then(|h| h.join().ok()).unwrap_or_default();
+    // the progress may go to stderr too
+    for p in String::from_utf8_lossy(&err).lines().filter_map(percent) {
+        progress(p);
+    }
+    if ok && !path.is_empty() && std::path::Path::new(&path).exists() {
+        Ok(path)
+    } else {
+        Err(last_error(&err))
     }
 }
 
@@ -177,7 +241,12 @@ mod tests {
         assert!(!valid_id("dQw4w9WgXc"));
         assert!(!valid_id("--version -x"));
         assert!(!valid_id("abc;rm -rf/"));
-        assert!(find("bad id").is_err());
+        assert!(find("bad id", false).is_err());
+        assert!(download("../x", false, std::path::Path::new("/nonexistent"), |_| {}).is_err());
+        assert_eq!(percent("rspipe  42.7%"), Some(42));
+        assert_eq!(percent("rspipe 100.0%"), Some(100));
+        assert_eq!(percent("/home/u/Videos/RSPipe/abc.mp4"), None);
+        assert_eq!(percent("rspipe  N/A%"), None);
         assert_eq!(wanted("Range: bytes=10-"), Some((10, None)));
         assert_eq!(wanted("range: bytes=10-20"), Some((10, Some(20))));
         assert_eq!(wanted("Host: 127.0.0.1"), None);

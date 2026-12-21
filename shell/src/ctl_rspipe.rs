@@ -1,6 +1,8 @@
 //! RSPipe inside the shell: the YouTube app whose files live in apps/rspipe.
 //! Here only what ties it to the system: the browser, the Share sheet, the
 //! network permission, the phone's language and (FORK ONLY) the video player.
+#[path = "../../apps/rspipe/src/extras.rs"]
+mod extras;
 #[path = "../../apps/rspipe/src/filter.rs"]
 mod filter;
 #[path = "../../apps/rspipe/src/library.rs"]
@@ -32,6 +34,9 @@ pub fn wire(ui: &Win) {
         video_seek: video::seek,
         video_close: video::close,
         video_state: video::state,
+        screen_off: crate::ctl_wl::standby,
+        // a playing video on screen keeps the screen on, as a touch would
+        awake: crate::keys::touch_activity,
         shown: |ui| {
             let s = ui.global::<crate::Shell>();
             s.get_app_open() && s.get_app_id() == "rspipe" && !crate::ctl_wl::standby()
@@ -106,26 +111,22 @@ mod video {
         });
     }
 
-    /// seconds played, length, playing, an error; the end of the video stops it
-    pub fn state() -> (f64, f64, bool, String) {
+    /// seconds played, length, playing, the end reached (it stops there), an error
+    pub fn state() -> (f64, f64, bool, bool, String) {
         P.with(|x| {
             let mut g = x.borrow_mut();
-            let Some(p) = g.as_mut() else { return (0.0, 0.0, false, String::new()) };
+            let Some(p) = g.as_mut() else { return (0.0, 0.0, false, false, String::new()) };
+            let mut ended = false;
             match p.poll() {
                 crate::player::Event::Eos => {
                     p.set_playing(false);
                     p.seek_fraction(0.0);
+                    ended = true;
                 }
-                crate::player::Event::Error(e) => return (0.0, 0.0, false, e),
+                crate::player::Event::Error(e) => return (0.0, 0.0, false, false, e),
                 _ => {}
             }
-            let playing = p.is_playing();
-            if playing {
-                // a playing video keeps the screen on, as a touch would (the
-                // timeout turned it off after a minute, and that paused the video)
-                crate::keys::touch_activity();
-            }
-            (p.position() as f64, p.duration() as f64, playing, String::new())
+            (p.position() as f64, p.duration() as f64, p.is_playing(), ended, String::new())
         })
     }
 }

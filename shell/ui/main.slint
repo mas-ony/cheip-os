@@ -19,7 +19,7 @@ export { Nova, NovaChat, NovaMsg, NovaReact, NovaLink }
 import { MapsApp, Maps, MapTile, MapLabel, MapPlace, MapStep, MapMark } from "../../apps/maps/ui/app.slint";
 import { CodeApp, CodeG, CodeSpan, CodeLine, CodeSel, CodeTab, CodeFile, CodeProblem, TermSpan, TermRow, CodeAiPart } from "../../apps/code/ui/app.slint";
 export { CodeG, CodeSpan, CodeLine, CodeSel, CodeTab, CodeFile, CodeProblem, TermSpan, TermRow, CodeAiPart }
-import { RsPipeApp, RsPipe, RpVideo, RpChannel, RpList, RpItem, RpComment, RpRule, RpWatched } from "../../apps/rspipe/ui/app.slint";
+import { RsPipeApp, RsPipeFloat, RsPipe, RpVideo, RpChannel, RpList, RpItem, RpComment, RpRule, RpWatched } from "../../apps/rspipe/ui/app.slint";
 export { RsPipe, RpVideo, RpChannel, RpList, RpItem, RpComment, RpRule, RpWatched }
 export { Maps, MapTile, MapLabel, MapPlace, MapStep, MapMark }
 import { MusicApp, RadioApp } from "audio.slint";
@@ -371,6 +371,11 @@ export component AppWindow inherits Window {
             // was painted over it (K-9 Mail showed "windows arrive when the
             // shell becomes a compositor", 0.5.2): never over an outside app
         }
+    }
+
+    // FORK ONLY: RSPipe's video goes on in a small window over the other apps
+    if RsPipe.floating: RsPipeFloat {
+        open => { Shell.open-app("rspipe", root.width / 2 - 28px, root.height / 2 - 28px, 56px); }
     }
 
     // Options and info of a Cheip app: slides over the app (or the home,

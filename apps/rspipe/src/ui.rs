@@ -3,14 +3,15 @@
 //! system around the app does for it.
 
 use super::filter::{Active, Rule};
-use super::library::{Library, List, Saved, Sub, Watched};
+use super::library::{Download, Library, List, Saved, Sub, Watched};
 use super::service::{Channel, Comment, Error, Item, Kind, Order, Playlist, Service, Video};
 use super::worker;
 use super::youtube::YouTube;
 use super::Win;
 use crate::{RpChannel, RpComment, RpItem, RpList, RpRule, RpVideo, RpWatched, RsPipe, Theme};
 use slint::{ComponentHandle, Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
@@ -47,13 +48,16 @@ pub struct Host {
     /// FORK ONLY: the shell's video player, for the video page (`player` is
     /// false on the program of its own: videos open in the browser). Open an
     /// address (false when it cannot), play or pause, go to a point (0 to 1),
-    /// close, and the seconds played, the length, playing, an error
+    /// close, and the seconds played, the length, playing, the end reached,
+    /// an error. The screen is off; a playing video keeps it on
     pub player: bool,
     pub video_open: fn(&Win, &str) -> bool,
     pub video_toggle: fn(),
     pub video_seek: fn(f32),
     pub video_close: fn(),
-    pub video_state: fn() -> (f64, f64, bool, String),
+    pub video_state: fn() -> (f64, f64, bool, bool, String),
+    pub screen_off: fn() -> bool,
+    pub awake: fn(),
     /// the app is on screen and the screen is on
     pub shown: fn(&Win) -> bool,
 }
@@ -72,7 +76,9 @@ fn host() -> &'static Host {
         video_toggle: || {},
         video_seek: |_| {},
         video_close: || {},
-        video_state: || (0.0, 0.0, false, String::new()),
+        video_state: || (0.0, 0.0, false, false, String::new()),
+        screen_off: || false,
+        awake: || {},
         shown: |_| true,
     })
 }
@@ -198,17 +204,127 @@ fn pic(url: &str, thumbs: bool) -> Image {
     if thumbs { worker::picture(url).unwrap_or_default() } else { Image::default() }
 }
 
+// ---- FORK ONLY: DeArrow and Return YouTube Dislike ----
+
+#[derive(Default)]
+struct Extra {
+    /// DeArrow is on (Settings)
+    on: bool,
+    /// its title and picture for each video asked (none: nothing better)
+    brand: HashMap<String, (Option<String>, Option<String>)>,
+    /// videos on screen not asked yet, and one round of questions at a time
+    wanted: Vec<String>,
+    asking: bool,
+    /// the estimates asked (none: no answer)
+    dislikes: HashMap<String, Option<u64>>,
+}
+
+thread_local! {
+    static EXTRA: RefCell<Extra> = RefCell::new(Extra::default());
+}
+
+/// The title and picture a row shows: DeArrow's when it has them
+fn branded(v: &Video) -> (String, String) {
+    EXTRA.with(|e| {
+        let mut e = e.borrow_mut();
+        if !e.on || v.id.is_empty() {
+            return (v.title.clone(), v.thumb.clone());
+        }
+        match e.brand.get(&v.id) {
+            Some((t, p)) => (t.clone().unwrap_or_else(|| v.title.clone()), p.clone().unwrap_or_else(|| v.thumb.clone())),
+            None => {
+                if !e.wanted.contains(&v.id) {
+                    e.wanted.push(v.id.clone());
+                }
+                (v.title.clone(), v.thumb.clone())
+            }
+        }
+    })
+}
+
+/// DeArrow is asked about the rows on screen, one video after the other on
+/// a thread; the answers redraw the lists
+fn ask_extras(ui: &Win) {
+    let ids = EXTRA.with(|e| {
+        let mut e = e.borrow_mut();
+        if e.asking || e.wanted.is_empty() || !e.on {
+            return Vec::new();
+        }
+        e.asking = true;
+        let n = e.wanted.len().min(40);
+        e.wanted.drain(..n).collect::<Vec<_>>()
+    });
+    if ids.is_empty() {
+        return;
+    }
+    if with(|st| st.demo).unwrap_or(true) || !(host().net_ok)() {
+        return EXTRA.with(|e| e.borrow_mut().asking = false);
+    }
+    let w = ui.as_weak();
+    std::thread::spawn(move || {
+        let got: Vec<(String, (Option<String>, Option<String>))> = ids.into_iter().map(|id| {
+            let b = super::extras::branding(&id).unwrap_or((None, None));
+            (id, b)
+        }).collect();
+        let _ = w.upgrade_in_event_loop(move |ui| {
+            let any = got.iter().any(|(_, (t, p))| t.is_some() || p.is_some());
+            EXTRA.with(|e| {
+                let mut e = e.borrow_mut();
+                e.asking = false;
+                e.brand.extend(got);
+            });
+            if any {
+                show_home(&ui);
+                show_search(&ui);
+                show_detail(&ui);
+            } else {
+                ask_extras(&ui);
+            }
+        });
+    });
+}
+
+/// "12K dislikes (estimate)" for the video page; the first look asks
+fn dislike_text(ui: &Win, id: &str, on: bool, demo: bool) -> String {
+    if !on {
+        return String::new();
+    }
+    let known = EXTRA.with(|e| e.borrow().dislikes.get(id).cloned());
+    match known {
+        Some(Some(n)) => trf("%1 dislikes (estimate)", &[&short_count(n)]),
+        Some(None) => String::new(),
+        None => {
+            if demo || !(host().net_ok)() {
+                return String::new();
+            }
+            EXTRA.with(|e| e.borrow_mut().dislikes.insert(id.to_string(), None));
+            let (w, id) = (ui.as_weak(), id.to_string());
+            std::thread::spawn(move || {
+                let n = super::extras::dislikes(&id).ok().flatten();
+                let _ = w.upgrade_in_event_loop(move |ui| {
+                    EXTRA.with(|e| e.borrow_mut().dislikes.insert(id.clone(), n));
+                    if n.is_some() && ui.global::<RsPipe>().get_video().id == id.as_str() {
+                        show_detail(&ui);
+                    }
+                });
+            });
+            String::new()
+        }
+    }
+}
+
 fn rp_video(v: &Video, now: u64, thumbs: bool) -> RpVideo {
     let when = if v.live { tr("Live now") } else { ago(&v.published, now) };
+    let (title, thumb) = branded(v);
     RpVideo {
         id: v.id.as_str().into(),
-        title: if v.title.is_empty() { tr("Video no longer available").into() } else { v.title.as_str().into() },
+        title: if title.is_empty() { tr("Video no longer available").into() } else { title.as_str().into() },
         channel: v.channel.as_str().into(),
         channel_id: v.channel_id.as_str().into(),
         meta: join(&[views(v.views), when]).into(),
         duration: if v.live { tr("LIVE").into() } else if v.duration > 0 { clock(v.duration).into() } else { SharedString::new() },
-        thumb: pic(&v.thumb, thumbs),
-        thumb_url: v.thumb.as_str().into(),
+        thumb: pic(&thumb, thumbs),
+        thumb_url: thumb.as_str().into(),
         hue: hue(&v.id),
         live: v.live,
     }
@@ -287,6 +403,8 @@ fn rp_rule(r: &Rule) -> RpRule {
 enum Local {
     Later,
     Index(usize),
+    /// FORK ONLY: the files on the phone
+    Downloads,
 }
 
 enum Detail {
@@ -361,6 +479,8 @@ struct State {
     calls: u32,
     /// sample data, no network (screenshots)
     demo: bool,
+    /// FORK ONLY: downloads under way, with their percent
+    downloading: HashMap<String, u8>,
     /// the time the rows are written against (fixed in the demo)
     clock: u64,
     /// the app has been opened once: the library is read, the start tab loaded
@@ -435,6 +555,7 @@ fn wanted_pictures(ui: &Win, urls: Vec<String>) {
     if with(|st| st.lib.settings.thumbs && !st.demo).unwrap_or(false) {
         worker::fetch(ui, urls, on_picture);
     }
+    ask_extras(ui);
 }
 
 fn show_home(ui: &Win) {
@@ -455,7 +576,10 @@ fn show_home(ui: &Win) {
         let mut gl: Vec<SharedString> = vec![tr("All").into()];
         gl.extend(groups.iter().map(|x| SharedString::from(x.as_str())));
         st.m.groups.set_vec(gl);
+        EXTRA.with(|e| e.borrow_mut().on = st.lib.settings.dearrow);
         let mut lists = vec![rp_local("later", &tr("Watch later"), &st.lib.later, thumbs)];
+        let files: Vec<Saved> = st.lib.downloads.iter().map(|d| d.v.clone()).collect();
+        lists.push(rp_local("downloads", &tr("Downloads"), &files, thumbs));
         lists.extend(st.lib.lists.iter().enumerate().map(|(i, l)| rp_local(&i.to_string(), &l.name, &l.videos, thumbs)));
         urls.extend(lists.iter().map(|l| l.thumb_url.to_string()));
         st.m.lists.set_vec(lists);
@@ -510,16 +634,20 @@ fn show_detail(ui: &Win) {
         match st.stack.last() {
             None => g.set_detail("".into()),
             Some(Detail::Video { v, channel, comments, next, note }) => {
+                EXTRA.with(|e| e.borrow_mut().on = st.lib.settings.dearrow);
                 let row = rp_video(v, t, thumbs);
                 urls.push(row.thumb_url.to_string());
+                g.set_video_original(if row.title.as_str() != v.title && !v.title.is_empty() { v.title.as_str().into() } else { SharedString::new() });
                 g.set_video(row);
+                g.set_video_download(download_label(st, &v.id).into());
                 let date = v.published.get(..10).unwrap_or("").to_string();
                 let likes = match v.likes {
                     None => String::new(),
                     Some(1) => tr("1 like"),
                     Some(n) => trf("%1 likes", &[&short_count(n)]),
                 };
-                g.set_video_stats(join(&[views(v.views), likes, date]).into());
+                let dislikes = dislike_text(ui, &v.id, st.lib.settings.dislikes, st.demo);
+                g.set_video_stats(join(&[views(v.views), likes, dislikes, date]).into());
                 g.set_video_desc(v.description.as_str().into());
                 let c = channel.clone().unwrap_or_else(|| Channel { id: v.channel_id.clone(), name: v.channel.clone(), ..Channel::default() });
                 let rc = rp_channel(&c, &st.lib, thumbs);
@@ -644,6 +772,11 @@ fn show_settings(ui: &Win) {
         g.set_safe(s.safe);
         g.set_start_tab(i32::from(s.start_tab));
         g.set_thumbs(s.thumbs);
+        g.set_audio_only(s.audio_only);
+        g.set_background(s.background);
+        g.set_floating_on(s.floating);
+        g.set_dearrow(s.dearrow);
+        g.set_dislikes(s.dislikes);
         g.set_service_name(st.svc.name().into());
     });
 }
@@ -1009,6 +1142,8 @@ fn open_list(ui: &Win, id: &str, local: bool) {
         with(|st| {
             let (which, name, saved) = if id == "later" {
                 (Local::Later, tr("Watch later"), st.lib.later.clone())
+            } else if id == "downloads" {
+                (Local::Downloads, tr("Downloads"), st.lib.downloads.iter().map(|d| d.v.clone()).collect())
             } else {
                 let Some(i) = id.parse::<usize>().ok().filter(|i| *i < st.lib.lists.len()) else { return };
                 (Local::Index(i), st.lib.lists[i].name.clone(), st.lib.lists[i].videos.clone())
@@ -1264,13 +1399,23 @@ thread_local! {
 /// its own (several seconds), then the shell's player plays it
 fn start_video(ui: &Win, id: String) {
     stop_video(ui);
+    let g = ui.global::<RsPipe>();
+    // a downloaded video plays from its file, with no network
+    let file = with(|st| st.lib.downloads.iter().find(|d| d.v.id == id && std::path::Path::new(&d.path).exists()).map(|d| (d.path.clone(), d.audio))).flatten();
+    if let Some((path, audio)) = file {
+        g.set_video_on(true);
+        g.set_video_audio(audio);
+        return if (host().video_open)(ui, &format!("file://{path}")) { tick(ui) } else { video_failed(ui, String::new()) };
+    }
     if !net(ui) {
         return;
     }
-    ui.global::<RsPipe>().set_video_on(true);
+    let audio = with(|st| st.lib.settings.audio_only).unwrap_or(false);
+    g.set_video_on(true);
+    g.set_video_audio(audio);
     let w = ui.as_weak();
     std::thread::spawn(move || {
-        let found = super::stream::find(&id);
+        let found = super::stream::find(&id, audio);
         let _ = w.upgrade_in_event_loop(move |ui| {
             let g = ui.global::<RsPipe>();
             // closed, or another video on screen, while yt-dlp looked
@@ -1297,21 +1442,119 @@ fn tick(ui: &Win) {
             if !g.get_video_on() {
                 return TICK.with(|t| t.stop());
             }
-            let (pos, len, playing, err) = (h.video_state)();
+            let (pos, len, playing, ended, err) = (h.video_state)();
             if !err.is_empty() {
                 return video_failed(&ui, err);
             }
-            if !(h.shown)(&ui) {
+            if ended && play_next(&ui) {
+                return;
+            }
+            let shown = (h.shown)(&ui);
+            // hidden: on in a small window, or only heard, when Settings say so
+            let (float, keep) = with(|st| {
+                let s = &st.lib.settings;
+                let float = !shown && !(h.screen_off)() && s.floating && !g.get_video_audio();
+                (float, float || s.background)
+            })
+            .unwrap_or((false, false));
+            g.set_floating(float);
+            if !shown && !keep {
                 if playing {
                     (h.video_toggle)();
                 }
                 g.set_video_playing(false);
                 return TICK.with(|t| t.stop());
             }
+            if shown && playing {
+                (h.awake)();
+            }
             g.set_video_playing(playing);
             g.set_video_pos(if len > 0.0 { (pos / len).clamp(0.0, 1.0) as f32 } else { 0.0 });
             g.set_video_time(format!("{} / {}", clock(pos as u32), clock(len as u32)).into());
         })
+    });
+}
+
+/// The end of a video opened from a list: the next one in the list plays
+fn play_next(ui: &Win) -> bool {
+    let next = with(|st| {
+        let n = st.stack.len();
+        let Some(Detail::Video { v, .. }) = st.stack.last() else { return None };
+        let Some(Detail::List { videos, .. }) = n.checked_sub(2).and_then(|i| st.stack.get(i)) else { return None };
+        let i = videos.iter().position(|x| x.id == v.id)?;
+        let id = videos.get(i + 1)?.id.clone();
+        st.stack.pop();
+        Some(id)
+    })
+    .flatten();
+    let Some(id) = next else { return false };
+    open_video(ui, &id);
+    play(ui);
+    true
+}
+
+// ---- FORK ONLY: downloads ----
+
+fn download_label(st: &State, id: &str) -> String {
+    if st.lib.downloads.iter().any(|d| d.v.id == id) {
+        "done".into()
+    } else {
+        st.downloading.get(id).map(|p| format!("{p}%")).unwrap_or_default()
+    }
+}
+
+/// yt-dlp saves the video (or its sound, with "Audio only" on) in Videos
+/// or Music; the button shows the percent, the Library's Downloads the file
+fn download(ui: &Win) {
+    let Some(Some((v, audio))) = with(|st| {
+        let v = current_video(st)?;
+        if st.lib.downloads.iter().any(|d| d.v.id == v.id) || st.downloading.contains_key(&v.id) {
+            return None;
+        }
+        Some((v, st.lib.settings.audio_only))
+    }) else {
+        return;
+    };
+    let Some(home) = std::env::var_os("HOME").map(std::path::PathBuf::from) else { return };
+    if !net(ui) {
+        return;
+    }
+    with(|st| st.downloading.insert(v.id.clone(), 0));
+    show_detail(ui);
+    let dir = home.join(if audio { "Music/RSPipe" } else { "Videos/RSPipe" });
+    let w = ui.as_weak();
+    std::thread::spawn(move || {
+        let last = Cell::new(0u8);
+        let id = v.id.clone();
+        let r = super::stream::download(&id, audio, &dir, |p| {
+            if p != last.replace(p) {
+                let id = id.clone();
+                let _ = w.upgrade_in_event_loop(move |ui| {
+                    with(|st| st.downloading.insert(id.clone(), p));
+                    let g = ui.global::<RsPipe>();
+                    if g.get_video().id == id.as_str() {
+                        g.set_video_download(format!("{p}%").into());
+                    }
+                });
+            }
+        });
+        let _ = w.upgrade_in_event_loop(move |ui| {
+            let done = with(|st| {
+                st.downloading.remove(&v.id);
+                let path = r?;
+                let t = time(st);
+                st.lib.downloads.insert(0, Download { v: Saved::of(&v, t), path, audio });
+                save(st);
+                Ok::<(), String>(())
+            });
+            match done {
+                Some(Ok(())) => notice(&ui, &trf("Downloaded: %1", &[&v.title])),
+                Some(Err(e)) => notice(&ui, &format!("{}\n{e}", tr("The download didn't finish"))),
+                None => {}
+            }
+            show_detail(&ui);
+            show_home(&ui);
+        });
     });
 }
 
@@ -1323,6 +1566,8 @@ fn stop_video(ui: &Win) {
         TICK.with(|t| t.stop());
     }
     g.set_video_on(false);
+    g.set_video_audio(false);
+    g.set_floating(false);
     g.set_video_frame(Image::default());
     g.set_video_error(SharedString::new());
     g.set_video_playing(false);
@@ -1334,6 +1579,7 @@ fn stop_video(ui: &Win) {
 fn video_failed(ui: &Win, why: String) {
     (host().video_close)();
     TICK.with(|t| t.stop());
+    ui.global::<RsPipe>().set_floating(false);
     let say = format!("{}\n{why}", tr("This video can't play here"));
     ui.global::<RsPipe>().set_video_error(say.trim_end().into());
 }
@@ -1427,8 +1673,21 @@ fn remove_from_list(ui: &Win, row: i32) {
             return;
         }
         let id = videos.remove(row).id;
+        if *which == Local::Downloads {
+            // the file goes with its row
+            for d in st.lib.downloads.iter().filter(|d| d.v.id == id) {
+                let path = d.path.clone();
+                worker::later(move || {
+                    let _ = std::fs::remove_file(path);
+                });
+            }
+            st.lib.downloads.retain(|d| d.v.id != id);
+            save(st);
+            return;
+        }
         let saved = match *which {
             Local::Later => &mut st.lib.later,
+            Local::Downloads => return,
             Local::Index(i) => match st.lib.lists.get_mut(i) {
                 Some(l) => &mut l.videos,
                 None => return,
@@ -1497,6 +1756,11 @@ fn set_switch(ui: &Win, which: &str, on: bool) {
                 match which {
                     "safe" => st.lib.settings.safe = on,
                     "thumbs" => st.lib.settings.thumbs = on,
+                    "audio" => st.lib.settings.audio_only = on,
+                    "background" => st.lib.settings.background = on,
+                    "floating" => st.lib.settings.floating = on,
+                    "dearrow" => st.lib.settings.dearrow = on,
+                    "dislikes" => st.lib.settings.dislikes = on,
                     _ => return,
                 }
                 save(st);
@@ -1615,6 +1879,8 @@ fn callbacks(ui: &Win) {
     });
     on!(ui, on_video_seek, |_u, f| (host().video_seek)(f));
     on!(ui, on_play_in_browser, |u| play_in_browser(&u));
+    on!(ui, on_video_close, |u| stop_video(&u));
+    on!(ui, on_download, |u| download(&u));
     on!(ui, on_share, |u| share(&u));
     on!(ui, on_toggle_sub, |u| toggle_sub(&u));
     on!(ui, on_toggle_later, |u| toggle_later(&u));
@@ -1698,6 +1964,7 @@ fn install(ui: &Win, lib: Library, demo: bool, clock: u64) {
             stack: Vec::new(),
             hist_map: Vec::new(),
             calls: 0,
+            downloading: HashMap::new(),
             demo,
             clock,
             started: false,
@@ -1874,6 +2141,16 @@ pub fn demo(ui: &Win, screen: &str) {
     lib.filters.hide_shorts = true;
     lib.filters.comment_users = vec!["spam_bot_99".into()];
     lib.filters.comment_min_likes = 1;
+    // FORK ONLY: a downloaded video, and DeArrow's and the dislikes' answers
+    lib.downloads = vec![Download { v: Saved::of(&videos[4], clock), path: "/demo/demoVideo04.m4a".into(), audio: true }];
+    EXTRA.with(|e| {
+        let mut e = e.borrow_mut();
+        e.brand.insert(videos[0].id.clone(), (Some("A solar phone charger from an old bike light".into()), None));
+        for v in videos.iter().skip(1) {
+            e.brand.insert(v.id.clone(), (None, None));
+        }
+        e.dislikes.insert(videos[0].id.clone(), Some(1_830));
+    });
     install(ui, lib, true, clock);
     let comments = vec![
         Comment { author: "Marta R.".into(), text: "Built this over the weekend with an old bike light panel. Works great on cloudy days too!".into(), likes: 1_204, published: at(30), ..Comment::default() },
@@ -1901,13 +2178,19 @@ pub fn demo(ui: &Win, screen: &str) {
             description: "Small hardware projects you can build at home: phones, solar, e-ink.".into(),
         };
         match screen {
-            "video" | "save" | "player" => st.stack.push(Detail::Video { v: videos[0].clone(), channel: Some(channel), comments, next: Some("p2".into()), note: String::new() }),
+            "video" | "save" | "player" | "audio" => st.stack.push(Detail::Video { v: videos[0].clone(), channel: Some(channel), comments, next: Some("p2".into()), note: String::new() }),
             "channel" => st.stack.push(Detail::Channel {
                 c: channel,
                 videos: videos.iter().filter(|v| v.channel_id == chans[0].0).cloned().collect(),
                 lists: vec![Playlist { id: "PLdemo1".into(), title: "Solar projects".into(), channel: chans[0].1.into(), thumb: thumb(8), count: Some(14) }],
                 vnext: Some("p2".into()),
                 lnext: None,
+            }),
+            "downloads" => st.stack.push(Detail::List {
+                p: Playlist { id: "downloads".into(), title: tr("Downloads"), thumb: thumb(4), ..Playlist::default() },
+                local: Some(Local::Downloads),
+                videos: st.lib.downloads.iter().map(|d| d.v.video()).collect(),
+                next: None,
             }),
             "playlist" => st.stack.push(Detail::List {
                 p: Playlist { id: "0".into(), title: "Weekend projects".into(), thumb: thumb(0), ..Playlist::default() },
@@ -1927,7 +2210,7 @@ pub fn demo(ui: &Win, screen: &str) {
         "history" => "history",
         "filters" => "filters",
         "settings" | "nokey" => "settings",
-        "video" | "save" | "player" | "channel" | "playlist" => "trending",
+        "video" | "save" | "player" | "audio" | "channel" | "playlist" | "downloads" => "trending",
         _ => "trending",
     };
     g.set_page(page.into());
@@ -1935,6 +2218,19 @@ pub fn demo(ui: &Win, screen: &str) {
     g.set_searched(screen == "search");
     g.set_query(if screen == "search" { "solar charger".into() } else { SharedString::new() });
     g.set_saving(screen == "save");
+    if screen == "floating" {
+        g.set_video_on(true);
+        g.set_floating(true);
+        g.set_video_frame(Image::from_rgba8(demo_picture(0, 640, 360)));
+        g.set_video_playing(true);
+    }
+    if screen == "audio" {
+        g.set_video_on(true);
+        g.set_video_audio(true);
+        g.set_video_playing(true);
+        g.set_video_pos(0.6);
+        g.set_video_time("2:31 / 4:02".into());
+    }
     if screen == "player" {
         g.set_video_on(true);
         g.set_video_frame(Image::from_rgba8(demo_picture(0, 640, 360)));

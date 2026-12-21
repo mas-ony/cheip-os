@@ -5,6 +5,7 @@
 
 slint::include_modules!();
 
+mod extras;
 mod filter;
 mod library;
 mod service;
