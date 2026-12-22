@@ -688,7 +688,14 @@ case "${1:-}" in
 		# while the phone is on); it never does on its own once it found
 		# the modem without a SIM
 		case "${2:-}" in
-			reprobe) rc-service modemmanager restart >/dev/null 2>&1 & ;;
+			reprobe)
+				# no card in: a restart finds nothing and turns the GPS off
+				Q=$(ls /dev/wwan0qmi* 2>/dev/null | head -1)
+				case "$(timeout 15 qmicli -p -d "${Q:-qrtr://0}" --uim-get-card-status 2>/dev/null)" in
+					*"Card state: 'present'"*) ;;
+					*"Card state: 'absent'"*) exit 0 ;;
+				esac
+				rc-service modemmanager restart >/dev/null 2>&1 & ;;
 			# gps-on: the modem's GPS straight over QMI, also without a SIM
 			# (ModemManager gives up on a modem with no SIM and never turns
 			# its GPS on). The modem goes to low power if it was left
