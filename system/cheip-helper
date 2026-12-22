@@ -693,7 +693,7 @@ case "${1:-}" in
 			# (ModemManager gives up on a modem with no SIM and never turns
 			# its GPS on). The modem goes to low power if it was left
 			# shutting down (radio off, GPS allowed, like airplane mode), the
-			# NMEA lines go to /run/cheip-gnss/nmea for the shell to read.
+			# NMEA lines with a position go to /run/cheip-gnss/nmea for the shell.
 			# It stops by itself after 3 minutes unless asked again
 			gps-on)
 				D=/run/cheip-gnss
@@ -701,7 +701,10 @@ case "${1:-}" in
 				touch "$D/wanted"
 				if [ -f "$D/pid" ] && kill -0 "$(cat "$D/pid")" 2>/dev/null; then exit 0; fi
 				Q=$(ls /dev/wwan0qmi* 2>/dev/null | head -1)
-				[ -n "$Q" ] && command -v qmicli >/dev/null || { echo "no modem or qmicli" >&2; exit 1; }
+				# Modems that expose QMI over QRTR only (sdm670/sdm845, no
+				# /dev/wwan0qmi* port): go through qmi-proxy to qrtr://0
+				[ -n "$Q" ] || Q=qrtr://0
+				command -v qmicli >/dev/null || { echo "no modem or qmicli" >&2; exit 1; }
 				(
 					if timeout 15 qmicli -p -d "$Q" --dms-get-operating-mode 2>/dev/null | grep -q "shutting-down\|offline"; then
 						timeout 15 qmicli -p -d "$Q" --dms-set-operating-mode=low-power >/dev/null 2>&1
@@ -711,7 +714,8 @@ case "${1:-}" in
 					echo "$CID" > "$D/cid"
 					qmicli -p -d "$Q" --loc-follow-nmea --client-cid="$CID" --client-no-release-cid 2>/dev/null | while read -r line; do
 						case "$line" in
-							*GGA,*|*RMC,*) printf '%s\n' "$line" > "$D/nmea.new"; mv "$D/nmea.new" "$D/nmea"; chmod 644 "$D/nmea" ;;
+							# Galileo's lines end each burst and can be empty: never over a position
+							*GGA,*,[NS],*|*RMC,*,A,*) printf '%s\n' "$line" > "$D/nmea.new"; mv "$D/nmea.new" "$D/nmea"; chmod 644 "$D/nmea" ;;
 						esac
 						# nobody asked for 3 minutes: stop
 						if [ -n "$(find "$D/wanted" -mmin +3 2>/dev/null)" ]; then

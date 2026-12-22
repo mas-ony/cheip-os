@@ -83,7 +83,8 @@ it in the `shutting-down` operating mode: its GPS never starts that way.
 The modem itself is fine. `cheip-helper modem gps-on` talks to it directly
 over QMI (through `qmi-proxy`, ModemManager untouched): it puts the modem
 in `low-power` (the radio off, the GPS allowed, like airplane mode), starts
-a location session and writes the last NMEA line to `/run/cheip-gnss/nmea`.
+a location session and writes the last NMEA line with a position to
+`/run/cheip-gnss/nmea`.
 The shell reads the fix from there when ModemManager has none, so Maps and
 Weather find you without a SIM. It stops by itself three minutes after the
 last request. By hand:
