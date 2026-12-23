@@ -477,6 +477,14 @@ export global Cam {
     callback aspect-next();
     in property <bool> grid: false;
     callback grid-toggle();
+    // the lens has a focus motor; where it is, 0 far … 1 near; tap to
+    // focus is searching
+    in property <bool> has-focus: false;
+    in-out property <float> focus: 0;
+    in property <bool> focusing: false;
+    callback focus-to(float);
+    // a tap on the picture: x and y as fractions of it, and its width / height
+    callback focus-at(float, float, float);
     // the level line (an option of the app): on, and how far the phone leans
     in property <bool> level: false;
     in property <float> roll: 0;

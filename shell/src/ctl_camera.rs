@@ -5,6 +5,7 @@
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use crate::camera::{self, CamInfo, Preview, Rec, Still};
@@ -18,6 +19,98 @@ static CAPTURING: AtomicBool = AtomicBool::new(false);
 static PENDING: AtomicBool = AtomicBool::new(false);
 /// The microphone works in recordings (off after one failed)
 static REC_AUDIO: AtomicBool = AtomicBool::new(true);
+/// The focus motor of the camera in use, from the first preview until the
+/// app closes or the camera changes: its node and the position asked for
+/// (0 far … 4095 near)
+static LENS: Mutex<Option<(std::fs::File, i32)>> = Mutex::new(None);
+/// Tap to focus at work
+static SWEEP: Mutex<Option<Sweep>> = Mutex::new(None);
+/// Frames already on their way when the lens moves (sensor, software ISP,
+/// the turn): they do not count
+const SKIP: u32 = 3;
+
+/// Tap to focus: the lens steps from far to near while the tapped spot is
+/// scored on each frame, then a closer look on both sides of the sharpest
+struct Sweep {
+    /// The spot as fractions of the picture on screen, and its width / height
+    at: (f32, f32, f32),
+    /// Positions still to try (the next one last), and the one on now
+    todo: Vec<i32>,
+    cur: i32,
+    skip: u32,
+    /// The sharpest so far: score and position
+    best: (f64, i32),
+    fine: bool,
+}
+
+/// The lens to a new position, or (None) the same one sent again; a motor
+/// that stops answering is let go until the next preview
+fn lens_send(new: Option<i32>) {
+    let mut l = LENS.lock().unwrap();
+    let ok = l.as_mut().map(|(f, pos)| match new {
+        Some(v) => {
+            *pos = v;
+            camera::set_focus(f, v)
+        }
+        // shortcut: the motor's driver cuts its power a second after the
+        // last change and the lens falls back to far, so the position goes
+        // out again on every tick (twice: an unchanged value never reaches
+        // the driver); upgrade: the driver keeping it on while its node is
+        // open, like dw9714
+        None => camera::set_focus(f, *pos ^ 1) && camera::set_focus(f, *pos),
+    });
+    if ok == Some(false) {
+        eprintln!("camera: the focus motor does not answer");
+        *l = None;
+    }
+}
+
+/// Focus back to far, the motor let go: leaving the app, changing camera
+fn focus_reset(ui: &AppWindow) {
+    SWEEP.lock().unwrap().take();
+    if let Some((f, _)) = LENS.lock().unwrap().take() {
+        // the driver keeps the value for the camera's next start
+        camera::set_focus(&f, 0);
+    }
+    let c = ui.global::<Cam>();
+    c.set_focus(0.0);
+    c.set_focusing(false);
+}
+
+/// One frame for tap to focus, on the camera's thread
+fn focus_step(w: u32, h: u32, data: &[u8]) {
+    let mut sw = SWEEP.lock().unwrap();
+    let Some(s) = sw.as_mut() else { return };
+    if s.skip > 0 {
+        s.skip -= 1;
+        return;
+    }
+    let score = camera::sharpness(w, h, data, s.at);
+    if score > s.best.0 {
+        s.best = (score, s.cur);
+    }
+    if s.todo.is_empty() && !s.fine {
+        let b = s.best.1;
+        s.todo = [b + 256, b + 128, b - 128, b - 256].into_iter().filter(|p| (0..=4095).contains(p)).collect();
+        s.fine = true;
+    }
+    if let Some(p) = s.todo.pop() {
+        s.cur = p;
+        s.skip = SKIP;
+        lens_send(Some(p));
+        return;
+    }
+    let best = s.best.1;
+    *sw = None;
+    lens_send(Some(best));
+    let _ = slint::invoke_from_event_loop(move || {
+        if let Some(ui) = ui_handle() {
+            let c = ui.global::<Cam>();
+            c.set_focusing(false);
+            c.set_focus(best as f32 / 4095.0);
+        }
+    });
+}
 
 #[derive(Default)]
 struct St {
@@ -43,6 +136,7 @@ fn image(w: u32, h: u32, data: &[u8]) -> Image {
 }
 
 fn on_frame(w: u32, h: u32, data: Vec<u8>) {
+    focus_step(w, h, &data);
     if PENDING.swap(true, Ordering::AcqRel) {
         return;
     }
@@ -77,6 +171,7 @@ fn push_labels(ui: &AppWindow, s: &St) {
     c.set_lenses(slint::ModelRc::new(slint::VecModel::from(labels)));
     c.set_can_flip(s.cams.iter().any(|c| c.front) && rears > 0);
     c.set_has_flash(!cam.front && camera::torch_led().is_some());
+    c.set_has_focus(cam.lens.is_some());
 }
 
 fn stop_preview(s: &mut St) {
@@ -92,6 +187,7 @@ fn stop_all(ui: &AppWindow, s: &mut St) {
     }
     stop_preview(s);
     camera::set_torch(false);
+    focus_reset(ui);
     ui.global::<Cam>().set_live(false);
 }
 
@@ -109,6 +205,13 @@ fn start_preview(ui: &AppWindow, s: &mut St) {
         Ok(p) => {
             s.preview = Some(p);
             s.retry_at = None;
+            // the focus motor: on until the app closes or the camera changes
+            let mut l = LENS.lock().unwrap();
+            if l.is_none() {
+                let at = (ui.global::<Cam>().get_focus() * 4095.0).round() as i32;
+                *l = cam.lens.as_ref().and_then(|p| std::fs::OpenOptions::new().read(true).write(true).open(p).ok()).map(|f| (f, at));
+            }
+            drop(l);
             let c = ui.global::<Cam>();
             c.set_message("".into());
             if c.get_flash() == 2 && !cam.front {
@@ -289,6 +392,7 @@ fn tick() {
             }
             return;
         }
+        lens_send(None);
         if c.get_level() {
             match crate::ctl_rotate::roll_deg() {
                 Some(r) => {
@@ -347,6 +451,7 @@ fn switch_to(ui: &AppWindow, idx: usize) {
         }
         stop_preview(&mut s);
         camera::set_torch(false);
+        focus_reset(ui);
         s.idx = idx;
         if !s.cams[idx].front {
             s.rear = idx;
@@ -433,6 +538,28 @@ pub fn wire(ui: &AppWindow, live: bool) {
         let g = !c.get_grid();
         c.set_grid(g);
         set_pref_i("cam_grid", g as i32);
+    });
+    c.on_focus_to(|v| {
+        // a hand on the slider ends tap to focus
+        SWEEP.lock().unwrap().take();
+        lens_send(Some((v.clamp(0.0, 1.0) * 4095.0).round() as i32));
+        if let Some(ui) = ui_handle() {
+            ui.global::<Cam>().set_focusing(false);
+        }
+    });
+    c.on_focus_at(|x, y, ratio| {
+        let Some(ui) = ui_handle() else { return };
+        if LENS.lock().unwrap().is_none() {
+            return;
+        }
+        // far to near in eight steps, taken from the end
+        let mut todo: Vec<i32> = (0..=8).rev().map(|i| (i * 512).min(4095)).collect();
+        let cur = todo.pop().unwrap_or(0);
+        let mut sw = SWEEP.lock().unwrap();
+        lens_send(Some(cur));
+        *sw = Some(Sweep { at: (x, y, ratio), todo, cur, skip: SKIP, best: (-1.0, cur), fine: false });
+        drop(sw);
+        ui.global::<Cam>().set_focusing(true);
     });
     c.on_pick_lens(|i| {
         let Some(ui) = ui_handle() else { return };

@@ -309,6 +309,13 @@ fn main() {
         ctx.advance(500);
         ctx.shot("camera-level");
         c.set_level(false);
+        // tap to focus searching around the middle, and the slider for focus by hand
+        c.set_has_focus(true);
+        c.set_focus(0.35);
+        c.set_focusing(true);
+        ctx.advance(500);
+        ctx.shot("camera-focus");
+        c.set_focusing(false);
         c.set_aspect(1);
         c.set_grid(true);
         c.set_timer(3);

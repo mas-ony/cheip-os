@@ -23,6 +23,8 @@ pub struct CamInfo {
     pub model: String,
     /// Largest frame the sensor gives (0 when unknown)
     pub max: (u32, u32),
+    /// The focus motor's node (/dev/v4l-subdevN), when the lens has one
+    pub lens: Option<PathBuf>,
 }
 
 impl CamInfo {
@@ -61,8 +63,12 @@ pub fn list() -> Vec<CamInfo> {
             .map(|c| c.rsplit(',').next().unwrap_or("").to_string())
             .unwrap_or_default();
         let max = max_size(&Path::new("/dev").join(&name)).unwrap_or((0, 0));
+        // the focus motor: the subdevice whose device tree node the sensor's lens-focus names
+        let lens = read_u32(&node.join("lens-focus")).and_then(|ph| {
+            std::fs::read_dir("/sys/class/video4linux").ok()?.flatten().find(|d| read_u32(&d.path().join("device/of_node/phandle")) == Some(ph)).map(|d| Path::new("/dev").join(d.file_name()))
+        });
         // the device tree's rotation is counter-clockwise (V4L2_CID_CAMERA_SENSOR_ROTATION): as clockwise degrees
-        out.push(CamInfo { id, front: orient == 0, rotation: (360 - read_u32(&node.join("rotation")).unwrap_or(0) % 360) % 360, model, max });
+        out.push(CamInfo { id, front: orient == 0, rotation: (360 - read_u32(&node.join("rotation")).unwrap_or(0) % 360) % 360, model, max, lens });
     }
     let rank = |c: &CamInfo| (c.front, c.lens_label() != "1×", c.id.clone());
     out.sort_by_key(rank);
@@ -198,6 +204,48 @@ pub fn set_torch(on: bool) {
     if let Some((p, max)) = torch_led() {
         let _ = std::fs::write(p.join("brightness"), if on { max.to_string() } else { "0".into() });
     }
+}
+
+/// The focus motor to `v`, 0 far … 4095 near (VIDIOC_S_CTRL with
+/// V4L2_CID_FOCUS_ABSOLUTE in a struct v4l2_control { id, value })
+#[cfg(feature = "native")]
+pub fn set_focus(lens: &std::fs::File, v: i32) -> bool {
+    use std::os::fd::AsRawFd;
+    let mut ctrl = [0x009a_090a_i32, v];
+    unsafe { libc::ioctl(lens.as_raw_fd(), 0xc008_561c_u32 as _, ctrl.as_mut_ptr()) == 0 }
+}
+
+/// How sharp a spot of an RGBA frame is, for tap to focus: the squared
+/// steps between neighbouring pixels over the brightness squared, so the
+/// exposure moving between frames does not count. `at`: the spot as
+/// fractions of the picture on screen, and that picture's width / height
+/// (the frame covers it, what overflows is cut off)
+pub fn sharpness(w: u32, h: u32, rgba: &[u8], at: (f32, f32, f32)) -> f64 {
+    let (w, h) = (w as usize, h as usize);
+    if w < 16 || h < 16 || rgba.len() < w * h * 4 {
+        return 0.0;
+    }
+    let (x, y, ratio) = at;
+    let fr = w as f32 / h as f32;
+    let (fx, fy) = if fr > ratio { (0.5 + (x - 0.5) * ratio / fr, y) } else { (x, 0.5 + (y - 0.5) * fr / ratio) };
+    let side = w.min(h) / 5;
+    let x0 = ((fx.clamp(0.0, 1.0) * w as f32) as usize).saturating_sub(side / 2).min(w - side - 1);
+    let y0 = ((fy.clamp(0.0, 1.0) * h as f32) as usize).saturating_sub(side / 2).min(h - side - 1);
+    let luma = |x: usize, y: usize| {
+        let i = (y * w + x) * 4;
+        rgba[i] as f64 + 2.0 * rgba[i + 1] as f64 + rgba[i + 2] as f64
+    };
+    let (mut grad, mut sum) = (0.0, 0.0);
+    for y in y0..y0 + side {
+        for x in x0..x0 + side {
+            let v = luma(x, y);
+            grad += (luma(x + 1, y) - v).powi(2) + (luma(x, y + 1) - v).powi(2);
+            sum += v;
+        }
+    }
+    let n = (side * side) as f64;
+    let mean = sum / n;
+    grad / n / (mean * mean + 1.0)
 }
 
 /// The middle of a frame at 16:9 (the sensor gives 4:3): the long side
@@ -454,5 +502,35 @@ mod real {
             stop(&pipe);
             frame.ok_or_else(|| format!("{w}x{h}: no frame"))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sharpness;
+
+    #[test]
+    fn sharpness_prefers_edges_whatever_the_exposure() {
+        let (w, h) = (64usize, 48usize);
+        // stripes four pixels wide: hard edges, or a soft wave between the same two levels
+        let make = |level: f64, soft: bool| -> Vec<u8> {
+            let mut v = Vec::with_capacity(w * h * 4);
+            for _ in 0..h {
+                for x in 0..w {
+                    let p = (x % 8) as f64;
+                    let s = if soft { (1.0 + (p * std::f64::consts::PI / 4.0).sin()) / 2.0 } else if p < 4.0 { 1.0 } else { 0.0 };
+                    let c = (level * (0.2 + 0.8 * s)) as u8;
+                    v.extend([c, c, c, 255]);
+                }
+            }
+            v
+        };
+        let at = (0.5, 0.5, 4.0 / 3.0);
+        let sharp = sharpness(w as u32, h as u32, &make(200.0, false), at);
+        let soft = sharpness(w as u32, h as u32, &make(200.0, true), at);
+        let dim = sharpness(w as u32, h as u32, &make(100.0, false), at);
+        assert!(sharp > soft * 1.5, "{sharp} {soft}");
+        assert!((sharp - dim).abs() < sharp * 0.1, "{sharp} {dim}");
+        assert_eq!(sharpness(4, 4, &[0; 64], at), 0.0);
     }
 }

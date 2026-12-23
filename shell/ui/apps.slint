@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { Sys, Shell, Cal, Notes, Cam, EventItem, NoteItem, CheckRow, ShareG } from "data.slint";
-import { Icon, Icons, StatusBar, Badge, RoundButton, PillButton, Card, Field, Fab, EmptyState, AppGear, Segmented, CheipLoader, BottomSheet } from "components.slint";
+import { Icon, Icons, StatusBar, Badge, RoundButton, PillButton, Card, Field, Fab, EmptyState, AppGear, Segmented, CheipLoader, BottomSheet, Slider } from "components.slint";
 import { TimePicker } from "clock.slint";
 
 // ---------- Calendario ----------
@@ -570,6 +570,9 @@ export component CameraApp inherits Rectangle {
     property <float> ratio: root.land ? (Cam.aspect == 1 ? 16 / 9 : 4 / 3) : (Cam.aspect == 1 ? 9 / 16 : 3 / 4);
     property <length> pw: min(root.aw, root.ah * root.ratio);
     property <length> ph: root.pw / root.ratio;
+    // where the last tap to focus landed in the picture (the ring)
+    property <length> tap-x: root.pw / 2;
+    property <length> tap-y: root.ph / 2;
 
     pic := Rectangle {
         x: root.ax + (root.aw - root.pw) / 2; y: root.ay + (root.ah - root.ph) / 2;
@@ -579,6 +582,18 @@ export component CameraApp inherits Rectangle {
         if Cam.live: Image {
             width: parent.width; height: parent.height;
             source: Cam.frame; image-fit: cover;
+        }
+        // tap to focus where the finger lands
+        if Cam.has-focus: TouchArea {
+            clicked => {
+                root.tap-x = self.mouse-x;
+                root.tap-y = self.mouse-y;
+                Cam.focus-at(self.mouse-x / self.width, self.mouse-y / self.height, self.width / self.height);
+            }
+        }
+        if Cam.focusing: Rectangle {
+            x: root.tap-x - 32px; y: root.tap-y - 32px; width: 64px; height: 64px;
+            border-radius: 32px; border-width: 2px; border-color: #fff;
         }
         // rule of thirds
         if Cam.grid: Rectangle {
@@ -622,6 +637,14 @@ export component CameraApp inherits Rectangle {
             background: #fff;
             opacity: Cam.busy ? 0.7 : 0;
             animate opacity { duration: 140ms; }
+        }
+        // focus by hand: far on the left, near on the right
+        if Cam.has-focus: Slider {
+            x: parent.width * 0.15; width: parent.width * 0.7;
+            y: parent.height - self.height - (Cam.lenses.length > 1 && !Cam.recording ? 68px : 12px);
+            track: 8px;
+            value <=> Cam.focus;
+            changed(v) => { Cam.focus-to(v); }
         }
         // lens pills: every lens on this side, the one in use lit
         if Cam.lenses.length > 1 && !Cam.recording: Rectangle {
