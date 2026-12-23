@@ -1,21 +1,22 @@
 # Maintainer: mas-ony <3462700+mas-ony@users.noreply.github.com>
 pkgname=cheip-device-google-bonito
 pkgver=0.1.0
-pkgrel=7
+pkgrel=8
 pkgdesc="Cheip OS on the Google Pixel 3a XL: the system fills the storage, sound, cameras, sleep, Android apps, sensors"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"
 license="GPL-3.0-or-later"
 # openrc first: apk installs in this order, and the setup scripts of the two
 # Cheip packages need its rc-update to make their services start at boot.
-# libcamera: the Camera app (its software ISP does the colours on the GPU)
+# libcamera: the Camera app (its software ISP does the colours on the GPU;
+# imx363.yaml gives the rear camera's white balance a starting point)
 # iio-sensor-proxy: the light, motion and proximity sensors behind the audio
 # DSP (libssc), for the shell's adaptive brightness and auto-rotate; the
 # post-install scripts start it at boot
 depends="openrc cheip-shell postmarketos-ui-cheip e2fsprogs-extra findmnt
 	libcamera libcamera-gstreamer libcamera-ipa iio-sensor-proxy"
 install="$pkgname.post-install $pkgname.post-upgrade"
-source="bonito-grow.start bonito-audio.start bonito-android.start 81-bonito-sensors.rules 50-bonito.conf cheip-sleep shell.env"
+source="bonito-grow.start bonito-audio.start bonito-android.start 81-bonito-sensors.rules 50-bonito.conf cheip-sleep shell.env imx363.yaml"
 options="!check"
 
 package() {
@@ -26,6 +27,7 @@ package() {
 	install -Dm644 "$srcdir"/50-bonito.conf "$pkgdir"/etc/alsa/conf.d/50-bonito.conf
 	install -Dm755 "$srcdir"/cheip-sleep "$pkgdir"/usr/libexec/cheip/cheip-sleep
 	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
+	install -Dm644 "$srcdir"/imx363.yaml "$pkgdir"/etc/libcamera/ipa/softisp/imx363.yaml
 }
 
 sha512sums="SKIP"
