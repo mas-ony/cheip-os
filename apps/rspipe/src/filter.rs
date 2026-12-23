@@ -108,7 +108,7 @@ pub fn is_short(v: &Video) -> bool {
         let t = format!("{} {}", v.title, v.description).to_lowercase();
         t.contains("#shorts") || t.contains("#short ")
     };
-    v.duration > 0 && !v.live && (v.duration <= 60 || (v.duration <= 180 && tagged()))
+    v.short || (v.duration > 0 && !v.live && (v.duration <= 60 || (v.duration <= 180 && tagged())))
 }
 
 #[cfg(test)]

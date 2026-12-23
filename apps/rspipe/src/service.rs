@@ -17,6 +17,8 @@ pub struct Video {
     pub live: bool,
     /// the video says it contains a paid promotion
     pub paid: bool,
+    /// FORK ONLY: listed by YouTube as a Short (its web pages say so)
+    pub short: bool,
     pub thumb: String,
     pub description: String,
 }
@@ -34,6 +36,7 @@ impl Default for Video {
             duration: 0,
             live: false,
             paid: false,
+            short: false,
             thumb: String::new(),
             description: String::new(),
         }
@@ -113,13 +116,18 @@ pub enum Error {
     NotFound,
     Network(String),
     Other(String),
+    /// FORK ONLY: what yt-dlp said a site answered
+    Site(String),
+    /// FORK ONLY: comments come only from YouTube
+    OnlyYouTube,
 }
 
 pub trait Service: Send + Sync {
     /// The service's name, as the user reads it
     fn name(&self) -> &'static str;
     /// Popular videos in a region (two capital letters), with their details
-    fn trending(&self, region: &str, page: Option<&str>) -> Result<Page<Video>, Error>;
+    /// topic (FORK ONLY, the web pages): 0 Music, 1 Gaming, 2 News, 3 Sports, 4 Live
+    fn trending(&self, region: &str, topic: usize, page: Option<&str>) -> Result<Page<Video>, Error>;
     /// Videos may come without duration and counts: `fill` adds them
     fn search(&self, q: &str, kind: Kind, order: Order, safe: bool, page: Option<&str>) -> Result<Page<Item>, Error>;
     /// Full details of these videos (in any order, missing ones left out)
@@ -135,6 +143,11 @@ pub trait Service: Send + Sync {
     fn watch_url(&self, v: &Video) -> String;
     /// The link people open on any device
     fn share_url(&self, v: &Video) -> String;
+
+    /// FORK ONLY: videos like this one, from its own page (the API has none)
+    fn related(&self, _video: &str) -> Vec<Video> {
+        Vec::new()
+    }
 
     /// Durations, counts and paid promotions for videos a list gave in short
     fn fill(&self, list: &mut [Video]) {

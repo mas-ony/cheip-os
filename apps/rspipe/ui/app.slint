@@ -1,4 +1,4 @@
-// RSPipe for Cheip OS: YouTube through its official API. The whole
+// RSPipe for Cheip OS: YouTube through its web pages (FORK ONLY) or its official API. The whole
 // interface: the global RsPipe holds what the screens show and the taps
 // (src/ui.rs fills it). Phone: one screen at a time. Sideways or wider than
 // 720px: the lists on the left, the video, channel or playlist on the right.
@@ -67,12 +67,53 @@ export global RsPipe {
     in property <bool> video-audio;
     in property <bool> floating;
     in property <string> video-download;
+    // FORK ONLY: the videos like the one on screen, and the tab shown under it (0 comments, 1 them)
+    in property <[RpVideo]> related;
+    in-out property <int> video-tab;
     in property <string> video-original;
     in property <bool> audio-only;
     in property <bool> background;
     in property <bool> floating-on;
     in property <bool> dearrow;
     in property <bool> dislikes;
+    in property <bool> sponsorblock;
+    // FORK ONLY: what a slide on the left and on the right moves (0 light, 1
+    // sound, 2 nothing), the double tap's jump (the chip), subtitles with downloads
+    in property <int> slide-left;
+    in property <int> slide-right;
+    in property <int> jump;
+    in property <bool> sub-files;
+    // FORK ONLY: the sites the search page asks (YouTube first) and the one chosen
+    in property <[string]> sites;
+    in property <int> site;
+    // FORK ONLY: off reads YouTube's web pages; their Trending topic
+    in property <bool> use-api;
+    in property <int> topic;
+    // FORK ONLY: the player's options sheet (quality, speed, subtitles and
+    // their names, the sleep timer: the chip picked in each row), the
+    // subtitles' line on screen, the whole screen, the picture filling it,
+    // the lock that keeps taps away
+    in-out property <bool> options;
+    in property <int> quality;
+    in property <int> speed;
+    in property <[string]> sub-names;
+    in property <int> sub-pick;
+    // the languages of the sound (the video's own first) and the one playing
+    in property <[string]> voice-names;
+    in property <int> voice-pick;
+    in property <int> sleep;
+    in property <string> video-sub;
+    in-out property <bool> full;
+    in-out property <bool> zoom;
+    in-out property <bool> locked;
+    // FORK ONLY: the videos to play next, the one on screen among them; the
+    // cast sheet, the TVs found, what it says, the TV playing ("" none)
+    in property <[RpVideo]> queue;
+    in property <bool> video-queued;
+    in-out property <bool> cast-sheet;
+    in property <[string]> tvs;
+    in property <string> tv-note;
+    in property <string> cast-on;
 
     in property <RpChannel> channel;
     in property <string> channel-desc;
@@ -122,6 +163,24 @@ export global RsPipe {
     callback play();
     callback video-toggle();
     callback video-seek(float);
+    // FORK ONLY: seconds back (-) or on; a slide on the whole-screen player:
+    // the sound (true) or the light, how far (a share of the height), its
+    // start; it answers the words to show
+    callback video-skip(float);
+    callback video-swipe(bool, float, bool) -> string;
+    // FORK ONLY: quality, speed, subs, voice, sleep (the player's sheet), left,
+    // right, jump (the gestures in Settings): the chip picked in that row
+    callback pick(string, int);
+    // FORK ONLY: every video of the playlist on screen saved; the site searched
+    callback download-list();
+    callback set-site(int);
+    // FORK ONLY: the video on screen in or out of the queue; a row out (-1: all)
+    callback queue-add();
+    callback queue-remove(int);
+    // FORK ONLY: the TVs on this Wi-Fi, one of them plays the video, it stops
+    callback cast();
+    callback cast-to(int);
+    callback cast-stop();
     callback play-in-browser();
     callback video-close();
     callback download();
@@ -153,6 +212,7 @@ export global RsPipe {
     callback set-start-tab(int);
     callback save-key(string);
     callback save-region(string);
+    callback set-topic(int);
     // key-help, console, terms, privacy, api-terms
     callback open-link(string);
     // the app came on screen (the first time it reads the library and loads its start tab)
@@ -446,6 +506,15 @@ component HomeList inherits Rectangle {
     in property <[RpVideo]> videos;
     in property <bool> has-more;
     in property <string> which;
+    // FORK ONLY: the web pages' Trending topics
+    property <length> chips: root.which == "trending" && !RsPipe.use-api ? 52px : 0px;
+    if root.chips > 0: Flickable {
+        y: 0px; height: 52px; content-width: topics.preferred-width + 32px;
+        topics := HorizontalLayout {
+            x: 16px; spacing: 8px; alignment: start; padding-top: 8px; padding-bottom: 8px;
+            for t[i] in [@tr("Music"), @tr("Gaming"), @tr("News"), @tr("Sports"), @tr("Live")]: Chip { label: t; selected: RsPipe.topic == i; clicked => { RsPipe.set-topic(i); } }
+        }
+    }
     if !RsPipe.has-key: NoKey { width: parent.width; height: parent.height; }
     if RsPipe.has-key && root.videos.length == 0 && !RsPipe.busy && root.which == "feed": EmptyState {
         width: parent.width; height: parent.height;
@@ -453,14 +522,14 @@ component HomeList inherits Rectangle {
         hint: RsPipe.subs.length == 0 ? @tr("Subscribe to channels and their new videos show up here") : @tr("Tap refresh to look again");
     }
     if RsPipe.has-key && root.videos.length == 0 && !RsPipe.busy && root.which == "trending": EmptyState {
-        width: parent.width; height: parent.height; icon: Icons.bolt; title: @tr("Nothing here yet"); hint: @tr("Check the internet, then refresh");
+        y: root.chips; width: parent.width; height: parent.height - root.chips; icon: Icons.bolt; title: @tr("Nothing here yet"); hint: @tr("Check the internet, then refresh");
     }
     if RsPipe.has-key && root.videos.length > 0 && !root.wide: ListView {
-        width: parent.width; height: parent.height;
+        y: root.chips; width: parent.width; height: parent.height - root.chips;
         for v[i] in root.videos: VideoCard { v: v; which: root.which; more: root.has-more && i == root.videos.length - 1; }
     }
     if RsPipe.has-key && root.videos.length > 0 && root.wide: ListView {
-        width: parent.width; height: parent.height;
+        y: root.chips; width: parent.width; height: parent.height - root.chips;
         for v[i] in root.videos: VideoRow { v: v; which: root.which; more: root.has-more && i == root.videos.length - 1; }
     }
 }
@@ -496,19 +565,29 @@ component LibraryPage inherits Rectangle {
 }
 
 component SearchPage inherits Rectangle {
+    // FORK ONLY: the sites' chips under the field
+    property <length> top: RsPipe.sites.length > 1 ? 108px : 64px;
+    property <bool> youtube: RsPipe.site == 0;
     Rectangle {
         y: 0px; height: 64px;
         RoundButton { x: 4px; y: 8px; icon: Icons.back; tint: Theme.on-surface; clicked => { RsPipe.back(); } }
         q := Field {
             x: 60px; y: 8px; width: parent.width - 76px; height: 48px;
-            placeholder: @tr("Search YouTube");
+            placeholder: root.youtube ? @tr("Search YouTube") : @tr("Search {}", RsPipe.sites[RsPipe.site]);
             text: RsPipe.query;
             accepted(t) => { RsPipe.search(t); }
         }
     }
+    if RsPipe.sites.length > 1: Flickable {
+        y: 64px; height: 44px; content-width: places.preferred-width + 32px;
+        places := HorizontalLayout {
+            x: 16px; spacing: 8px; alignment: start; padding-bottom: 8px;
+            for n[i] in RsPipe.sites: Chip { label: n; selected: RsPipe.site == i; clicked => { RsPipe.set-site(i); } }
+        }
+    }
     if !RsPipe.searched: Rectangle {
-        y: 64px; height: parent.height - 64px;
-        if RsPipe.searches.length == 0: EmptyState { icon: Icons.search; title: @tr("Search videos, channels and playlists"); hint: @tr("Each search uses 100 of the key's 10,000 daily units"); }
+        y: root.top; height: parent.height - root.top;
+        if RsPipe.searches.length == 0: EmptyState { icon: Icons.search; title: root.youtube ? @tr("Search videos, channels and playlists") : @tr("Search videos"); hint: root.youtube && RsPipe.use-api ? @tr("Each search uses 100 of the key's 10,000 daily units") : ""; }
         if RsPipe.searches.length > 0: Rectangle {
             Section { x: 16px; y: 12px; text: @tr("Your searches"); }
             Text {
@@ -529,27 +608,28 @@ component SearchPage inherits Rectangle {
         }
     }
     if RsPipe.searched: Rectangle {
-        y: 64px; height: parent.height - 64px;
-        Flickable {
+        y: root.top; height: parent.height - root.top;
+        property <length> head: root.youtube ? 88px : 0px;
+        if root.youtube: Flickable {
             y: 0px; height: 48px; content-width: kinds.preferred-width + 32px;
             kinds := HorizontalLayout {
                 x: 16px; spacing: 8px; alignment: start; padding-top: 8px; padding-bottom: 8px;
                 for k[i] in [@tr("All"), @tr("Videos"), @tr("Channels"), @tr("Playlists")]: Chip { label: k; selected: RsPipe.kind == i; clicked => { RsPipe.set-kind(i); } }
             }
         }
-        Flickable {
+        if root.youtube: Flickable {
             y: 44px; height: 44px; content-width: orders.preferred-width + 32px;
             orders := HorizontalLayout {
                 x: 16px; spacing: 8px; alignment: start; padding-top: 4px; padding-bottom: 8px;
                 for o[i] in [@tr("Relevance"), @tr("Newest"), @tr("Most viewed")]: Chip { label: o; selected: RsPipe.order == i; clicked => { RsPipe.set-order(i); } }
             }
         }
-        Notice { y: 88px; width: parent.width; }
+        Notice { y: parent.head; width: parent.width; }
         ListView {
-            y: 88px + (RsPipe.notice != "" ? 60px : 0px); height: parent.height - self.y;
+            y: parent.head + (RsPipe.notice != "" ? 60px : 0px); height: parent.height - self.y;
             for it[i] in RsPipe.found: ItemRow { it: it; more: RsPipe.found-more && i == RsPipe.found.length - 1; }
         }
-        if RsPipe.found.length == 0 && !RsPipe.busy && RsPipe.notice == "": EmptyState { y: 88px; height: parent.height - 88px; icon: Icons.search; title: @tr("No results"); hint: @tr("Try other words or another type"); }
+        if RsPipe.found.length == 0 && !RsPipe.busy && RsPipe.notice == "": EmptyState { y: parent.head; height: parent.height - parent.head; icon: Icons.search; title: @tr("No results"); hint: @tr("Try other words or another type"); }
     }
 }
 
@@ -635,6 +715,25 @@ component FiltersPage inherits Rectangle {
     }
 }
 
+// FORK ONLY: one row of choices (the player's sheet, the gestures): its name, then its chips
+component OptionRow inherits Rectangle {
+    in property <string> title;
+    // the room on the left: 24px in a sheet, 16px on a page
+    in property <length> inset: 24px;
+    in property <[string]> items;
+    in property <int> selected;
+    callback picked(int);
+    height: 88px;
+    Text { x: root.inset; y: 8px; height: 24px; text: root.title; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; font-weight: 600; }
+    Flickable {
+        y: 32px; height: 52px; content-width: chips.preferred-width + 2 * root.inset;
+        chips := HorizontalLayout {
+            x: root.inset; spacing: 8px; alignment: start; padding-top: 6px; padding-bottom: 6px;
+            for t[i] in root.items: Chip { label: t; selected: root.selected == i; clicked => { root.picked(i); } }
+        }
+    }
+}
+
 component SettingsPage inherits Rectangle {
     Bar { title: @tr("Settings"); }
     Flickable {
@@ -643,6 +742,7 @@ component SettingsPage inherits Rectangle {
         col := VerticalLayout {
             padding-bottom: 24px; spacing: 4px;
             Head { text: @tr("YouTube API key"); }
+            SwitchRow { label: @tr("Use the YouTube API"); detail: @tr("Off: reads YouTube's web pages, with no key"); on: RsPipe.use-api; toggled(v) => { RsPipe.set-switch("api", v); } }
             Rectangle {
                 height: 52px;
                 Icon { x: 16px; d: Icons.password; size: 22px; tint: Theme.on-surface-variant; }
@@ -698,12 +798,24 @@ component SettingsPage inherits Rectangle {
             SwitchRow { label: @tr("Audio only"); detail: @tr("Just the sound, for less data"); on: RsPipe.audio-only; toggled(v) => { RsPipe.set-switch("audio", v); } }
             SwitchRow { label: @tr("Background playback"); detail: @tr("Plays on with RSPipe hidden"); on: RsPipe.background; toggled(v) => { RsPipe.set-switch("background", v); } }
             SwitchRow { label: @tr("Floating player"); detail: @tr("A small window over other apps"); on: RsPipe.floating-on; toggled(v) => { RsPipe.set-switch("floating", v); } }
+            SwitchRow { label: @tr("Download subtitles"); detail: @tr("Beside each video you download"); on: RsPipe.sub-files; toggled(v) => { RsPipe.set-switch("subfiles", v); } }
+            Head { text: @tr("Gestures"); }
+            Para { text: @tr("In the whole-screen player: slide up or down on a side, double tap a side to jump, pinch to fill the screen."); }
+            OptionRow { inset: 16px; title: @tr("Slide on the left"); items: [@tr("Brightness"), @tr("Volume"), @tr("Nothing")]; selected: RsPipe.slide-left; picked(i) => { RsPipe.pick("left", i); } }
+            OptionRow { inset: 16px; title: @tr("Slide on the right"); items: [@tr("Brightness"), @tr("Volume"), @tr("Nothing")]; selected: RsPipe.slide-right; picked(i) => { RsPipe.pick("right", i); } }
+            OptionRow { inset: 16px; title: @tr("Double tap a side"); items: [@tr("Off"), "5 s", "10 s", "15 s", "30 s"]; selected: RsPipe.jump; picked(i) => { RsPipe.pick("jump", i); } }
             Head { text: @tr("From other services"); }
             SwitchRow { label: @tr("DeArrow"); detail: @tr("Titles without clickbait"); on: RsPipe.dearrow; toggled(v) => { RsPipe.set-switch("dearrow", v); } }
             SwitchRow { label: @tr("Dislike counts"); detail: @tr("From Return YouTube Dislike"); on: RsPipe.dislikes; toggled(v) => { RsPipe.set-switch("dislikes", v); } }
+            SwitchRow { label: @tr("SponsorBlock"); detail: @tr("Skips sponsors and reminders to subscribe"); on: RsPipe.sponsorblock; toggled(v) => { RsPipe.set-switch("sponsorblock", v); } }
+            Head { text: @tr("Other sites"); }
+            Para {
+                text: @tr("Search picks the site. SoundCloud is built in. To add a site, put a plugin file in Files, in .local/share/cheip-rspipe/sites, named for example nico.json, with a line like the one below: the site's name and yt-dlp's search word for it. Not every site's videos can play here.");
+            }
+            Para { text: "{\"name\": \"NicoNico\", \"search\": \"nicosearch\"}"; tint: Theme.on-surface; }
             Head { text: @tr("About"); }
             Para {
-                text: @tr("RSPipe uses YouTube's official API for its lists and search. Videos play in its own player, with the file found by yt-dlp. DeArrow and Return YouTube Dislike, when on, get each video's ID. Not made by YouTube or Google.");
+                text: @tr("RSPipe reads YouTube's web pages for its lists and search, or YouTube's official API with your key when that is on. Videos play in its own player, with the file found by yt-dlp. DeArrow, SponsorBlock and Return YouTube Dislike, when on, get each video's ID. Not made by YouTube or Google.");
             }
             ListRow { icon: Icons.doc; label: @tr("YouTube Terms of Service"); chevron: true; clicked => { RsPipe.open-link("terms"); } }
             ListRow { icon: Icons.privacy; label: @tr("Google Privacy Policy"); chevron: true; clicked => { RsPipe.open-link("privacy"); } }
@@ -746,15 +858,56 @@ export component RsPipeFloat inherits Rectangle {
     }
 }
 
-// FORK ONLY: the video in RSPipe's own player: play and pause, a bar to move in it
+// FORK ONLY: the video in RSPipe's own player: play and pause, a bar to
+// move in it, the options. Tap: the controls come and go; double tap on a
+// side: 10 s back or on. On the whole screen: slide up or down on the left
+// for the light, on the right for the sound; pinch to fill the screen; the
+// lock keeps taps away
 component VideoPlayer inherits Rectangle {
+    in property <bool> whole;
+    // the shell's status bar over the top of the whole screen
+    in property <length> inset;
     background: #000000;
     clip: true;
     // playing: the first picture came (the sound alone: the time is known)
     property <bool> ready: RsPipe.video-audio ? RsPipe.video-time != "" : RsPipe.video-frame.width > 0;
+    property <bool> locked: root.whole && RsPipe.locked;
+    property <bool> bare;
+    property <bool> controls: RsPipe.video-error == "" && root.ready && !root.bare && !root.locked;
+    property <bool> swiping;
+    property <bool> right;
+    property <string> hint;
+    Image { width: parent.width; height: parent.height; source: RsPipe.video-audio ? RsPipe.video.thumb : RsPipe.video-frame; image-fit: root.whole && RsPipe.zoom ? cover : contain; }
     // taps on the picture stay here, never reach what is under it
-    TouchArea { }
-    Image { width: parent.width; height: parent.height; source: RsPipe.video-audio ? RsPipe.video.thumb : RsPipe.video-frame; image-fit: contain; }
+    pinch := ScaleRotateGestureHandler {
+        enabled: root.whole && !root.locked;
+        ended => {
+            if (self.scale > 1.15) { RsPipe.zoom = true; }
+            if (self.scale < 0.87) { RsPipe.zoom = false; }
+        }
+        TouchArea {
+            enabled: !root.locked;
+            clicked => { if (!root.swiping) { root.bare = !root.bare; } }
+            double-clicked => {
+                if (root.ready && self.mouse-x < self.width / 3) { RsPipe.video-skip(-1); }
+                if (root.ready && self.mouse-x > self.width * 2 / 3) { RsPipe.video-skip(1); }
+            }
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down) { root.swiping = false; }
+                if (e.kind == PointerEventKind.up) { root.hint = ""; }
+            }
+            moved => {
+                if (!root.whole || !self.pressed || pinch.active) { return; }
+                let dy = self.pressed-y - self.mouse-y;
+                if (!root.swiping && abs(dy) > 24px && abs(dy) > abs(self.mouse-x - self.pressed-x)) {
+                    root.swiping = true;
+                    root.right = self.pressed-x > self.width / 2;
+                    root.hint = RsPipe.video-swipe(root.right, 0, true);
+                }
+                if (root.swiping) { root.hint = RsPipe.video-swipe(root.right, dy / (self.height * 0.8), false); }
+            }
+        }
+    }
     if RsPipe.video-audio: Icon { x: 12px; y: 12px; d: Icons.music-f; size: 22px; tint: #ffffff; }
     if RsPipe.video-error == "" && !root.ready: CheipLoader { size: 40px; running: true; tint: #ffffff; }
     if RsPipe.video-error != "": VerticalLayout {
@@ -765,7 +918,27 @@ component VideoPlayer inherits Rectangle {
             PillButton { label: @tr("Open in the browser"); icon: Icons.globe; solid: true; clicked => { RsPipe.play-in-browser(); } }
         }
     }
-    if RsPipe.video-error == "" && root.ready: Rectangle {
+    // the subtitles' line, above the controls
+    if RsPipe.video-sub != "": Rectangle {
+        width: min(root.width - 32px, line.preferred-width + 20px);
+        height: line.preferred-height + 8px;
+        x: (root.width - self.width) / 2;
+        y: root.height - self.height - (root.controls ? 64px : 16px);
+        border-radius: 6px; background: #000000a0;
+        line := Text { x: 10px; y: 4px; width: parent.width - 20px; text: RsPipe.video-sub; color: #ffffff; font-family: Theme.body; font-size: root.whole ? 18px : 14px; wrap: word-wrap; horizontal-alignment: center; }
+    }
+    if root.controls: Rectangle {
+        y: 0px; height: root.inset + 56px;
+        background: @linear-gradient(180deg, #000000b0 0%, #00000000 100%);
+        HorizontalLayout {
+            x: parent.width - self.preferred-width - 4px; y: root.inset + 4px; height: 48px;
+            if root.whole: RoundButton { icon: Icons.lock; tint: #ffffff; clicked => { RsPipe.locked = true; } }
+            RoundButton { icon: Icons.tune; tint: #ffffff; clicked => { RsPipe.options = true; } }
+            // sideways the whole screen comes by itself
+            if !root.whole || RsPipe.full: RoundButton { icon: root.whole ? Icons.fullscreen-exit : Icons.fullscreen; tint: #ffffff; clicked => { RsPipe.full = !root.whole; } }
+        }
+    }
+    if root.controls: Rectangle {
         y: parent.height - 56px; height: 56px;
         background: @linear-gradient(0deg, #000000b0 0%, #00000000 100%);
         RoundButton { x: 4px; y: 4px; icon: RsPipe.video-playing ? Icons.pause-f : Icons.play-f; tint: #ffffff; clicked => { RsPipe.video-toggle(); } }
@@ -780,6 +953,12 @@ component VideoPlayer inherits Rectangle {
             clicked => { RsPipe.video-seek(max(0, min(1, (self.mouse-x - 8px) / bar.width))); }
         }
     }
+    if root.hint != "": Rectangle {
+        width: hint-text.preferred-width + 32px; height: 44px; border-radius: 22px; background: #000000a0;
+        hint-text := Text { text: root.hint; color: #ffffff; font-family: Theme.body; font-size: 16px; }
+    }
+    if root.locked: TouchArea { }
+    if root.locked: RoundButton { x: 8px; y: root.inset + 8px; icon: Icons.lock; tint: #ffffff; fill: #00000080; clicked => { RsPipe.locked = false; } }
 }
 
 component VideoPage inherits Rectangle {
@@ -800,6 +979,16 @@ component VideoPage inherits Rectangle {
                 Thumb { x: 16px; y: 0px; width: parent.width - 32px; height: parent.height - 8px; img: RsPipe.video.thumb; hue: RsPipe.video.hue; duration: RsPipe.video.duration; live: RsPipe.video.live; }
                 if !RsPipe.video-on: RoundButton { size: 64px; icon-size: 36px; icon: Icons.play-f; fill: Theme.primary; tint: Theme.on-primary; clicked => { RsPipe.play(); } }
                 if RsPipe.video-on: VideoPlayer { x: 16px; y: 0px; width: parent.width - 32px; height: parent.height - 8px; border-radius: 12px; }
+            }
+            if RsPipe.cast-on != "": Rectangle {
+                height: 56px;
+                Rectangle {
+                    x: 16px; width: parent.width - 32px; height: 48px; border-radius: 12px;
+                    background: Theme.primary-container;
+                    Icon { x: 12px; d: Icons.cast-f; size: 22px; tint: Theme.on-primary-container; }
+                    Text { x: 46px; width: parent.width - 46px - stop.width - 16px; height: parent.height; vertical-alignment: center; text: @tr("Playing on {}", RsPipe.cast-on); color: Theme.on-primary-container; font-family: Theme.body; font-size: 14px; overflow: elide; }
+                    stop := PillButton { x: parent.width - self.width - 6px; label: @tr("Stop"); clicked => { RsPipe.cast-stop(); } }
+                }
             }
             Para { text: RsPipe.video.title; size: 20px; tint: Theme.on-surface; }
             if RsPipe.video-original != "": Para { text: @tr("Original title: {}", RsPipe.video-original); }
@@ -822,6 +1011,7 @@ component VideoPage inherits Rectangle {
                 acts := HorizontalLayout {
                     x: 16px; spacing: 8px; alignment: start; padding-top: 6px; padding-bottom: 6px;
                     if !RsPipe.video-on: PillButton { label: @tr("Play"); icon: Icons.play-f; solid: true; clicked => { RsPipe.play(); } }
+                    PillButton { label: RsPipe.video-queued ? @tr("Queued") : @tr("Queue"); icon: RsPipe.video-queued ? Icons.check : Icons.next; active: RsPipe.video-queued; clicked => { RsPipe.queue-add(); } }
                     PillButton { label: @tr("Watch later"); icon: RsPipe.video-later ? Icons.check : Icons.clock; active: RsPipe.video-later; clicked => { RsPipe.toggle-later(); } }
                     PillButton { label: @tr("Save"); icon: Icons.plus; clicked => { RsPipe.saving = true; } }
                     PillButton {
@@ -831,8 +1021,15 @@ component VideoPage inherits Rectangle {
                         clicked => { RsPipe.download(); }
                     }
                     PillButton { label: @tr("Share"); icon: Icons.share; clicked => { RsPipe.share(); } }
+                    PillButton { label: @tr("Cast"); icon: Icons.cast; clicked => { RsPipe.cast(); } }
                 }
             }
+            if RsPipe.queue.length > 0: Rectangle {
+                height: 48px;
+                Section { x: 16px; text: @tr("Up next"); }
+                PillButton { x: parent.width - self.width - 16px; label: @tr("Clear"); clicked => { RsPipe.queue-remove(-1); } }
+            }
+            for v[i] in RsPipe.queue: VideoRow { v: v; which: "queue"; removable: true; remove => { RsPipe.queue-remove(i); } }
             if RsPipe.video-desc != "": Rectangle {
                 height: desc.height + 24px + 28px;
                 Rectangle {
@@ -850,10 +1047,19 @@ component VideoPage inherits Rectangle {
                     TouchArea { clicked => { root.expanded = !root.expanded; } }
                 }
             }
-            Head { text: @tr("Comments"); }
-            if RsPipe.comments-note != "": Para { text: RsPipe.comments-note; }
-            for c in RsPipe.comments: CommentRow { c: c; }
-            if RsPipe.comments-more: MoreButton { label: @tr("More comments"); clicked => { RsPipe.more("comments"); } }
+            if RsPipe.related.length == 0: Head { text: @tr("Comments"); }
+            if RsPipe.related.length > 0: Rectangle {
+                height: 64px;
+                Segmented { x: 16px; y: 12px; width: parent.width - 32px; items: [@tr("Comments"), @tr("Related")]; selected: RsPipe.video-tab; picked(i) => { RsPipe.video-tab = i; } }
+            }
+            if RsPipe.video-tab == 0 || RsPipe.related.length == 0: VerticalLayout {
+                if RsPipe.comments-note != "": Para { text: RsPipe.comments-note; }
+                for c in RsPipe.comments: CommentRow { c: c; }
+                if RsPipe.comments-more: MoreButton { label: @tr("More comments"); clicked => { RsPipe.more("comments"); } }
+            }
+            if RsPipe.video-tab == 1 && RsPipe.related.length > 0: VerticalLayout {
+                for v in RsPipe.related: VideoRow { v: v; which: "related"; }
+            }
         }
     }
 }
@@ -909,6 +1115,8 @@ component ListPage inherits Rectangle {
     Bar {
         title: RsPipe.list.title;
         if RsPipe.list.local && RsPipe.list.id != "later" && RsPipe.list.id != "downloads": RoundButton { x: parent.width - 56px; y: 8px; icon: Icons.trash; tint: Theme.on-surface-variant; clicked => { RsPipe.delete-list(); } }
+        // FORK ONLY: the whole playlist downloaded
+        if !RsPipe.list.local: RoundButton { x: parent.width - 56px; y: 8px; icon: Icons.download; tint: Theme.on-surface; clicked => { RsPipe.download-list(); } }
     }
     Small { x: 16px; y: 60px; width: parent.width - 32px; height: 24px; text: RsPipe.list.meta; wrap: no-wrap; overflow: elide; }
     if RsPipe.list-videos.length == 0 && RsPipe.list.local: EmptyState { y: 88px; height: parent.height - 88px; icon: Icons.tabs; title: @tr("No videos here yet"); hint: RsPipe.list.id == "downloads" ? @tr("On a video, tap Download") : @tr("On a video, tap Save or Watch later"); }
@@ -947,6 +1155,52 @@ component SaveSheet inherits Rectangle {
             accepted(t) => { RsPipe.new-list(t); n.text = ""; }
         }
         PillButton { x: parent.width - self.width - 24px; y: sheet.panel-h - 60px; label: @tr("Create"); solid: true; clicked => { RsPipe.new-list(n.text); n.text = ""; } }
+    }
+}
+
+// FORK ONLY: the player's options
+component OptionsSheet inherits Rectangle {
+    sheet := BottomSheet {
+        open: RsPipe.options;
+        sheet-height: min(root.height * 0.85, 72px + (RsPipe.voice-names.length > 1 ? 6 : 5) * 88px + 16px);
+        closed => { RsPipe.options = false; }
+        Text { x: 24px; y: 24px; height: 32px; text: @tr("Player"); color: Theme.on-surface; font-family: Theme.display; font-size: 22px; }
+        Flickable {
+            y: 72px; height: sheet.panel-h - 72px;
+            content-height: rows.preferred-height;
+            rows := VerticalLayout {
+                padding-bottom: 16px;
+                OptionRow { title: @tr("Quality"); items: [@tr("Auto"), "144p", "240p", "360p", "480p", "720p", "1080p"]; selected: RsPipe.quality; picked(i) => { RsPipe.pick("quality", i); } }
+                OptionRow { title: @tr("Speed"); items: ["0.5×", "0.75×", "1×", "1.25×", "1.5×", "1.75×", "2×"]; selected: RsPipe.speed; picked(i) => { RsPipe.pick("speed", i); } }
+                OptionRow { title: @tr("Subtitles"); items: RsPipe.sub-names; selected: RsPipe.sub-pick; picked(i) => { RsPipe.pick("subs", i); } }
+                if RsPipe.voice-names.length > 1: OptionRow { title: @tr("Audio"); items: RsPipe.voice-names; selected: RsPipe.voice-pick; picked(i) => { RsPipe.pick("voice", i); } }
+                OptionRow { title: @tr("Zoom"); items: [@tr("Fit"), @tr("Fill")]; selected: RsPipe.zoom ? 1 : 0; picked(i) => { RsPipe.zoom = i == 1; } }
+                OptionRow { title: @tr("Sleep timer"); items: [@tr("Off"), @tr("15 min"), @tr("30 min"), @tr("45 min"), @tr("60 min"), @tr("End of video")]; selected: RsPipe.sleep; picked(i) => { RsPipe.pick("sleep", i); } }
+            }
+        }
+    }
+}
+
+// FORK ONLY: the TVs on this Wi-Fi; the one tapped plays the video
+component CastSheet inherits Rectangle {
+    sheet := BottomSheet {
+        open: RsPipe.cast-sheet;
+        sheet-height: min(root.height * 0.7, 136px + max(1, RsPipe.tvs.length) * 60px);
+        closed => { RsPipe.cast-sheet = false; }
+        Text { x: 24px; y: 24px; height: 32px; text: @tr("Play on a TV"); color: Theme.on-surface; font-family: Theme.display; font-size: 22px; }
+        if RsPipe.tv-note != "": Text { x: 24px; y: 64px; width: parent.width - 48px; height: 44px; text: RsPipe.tv-note; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
+        Flickable {
+            y: RsPipe.tv-note != "" ? 112px : 72px; height: sheet.panel-h - self.y - 8px;
+            content-height: tv-rows.preferred-height;
+            tv-rows := VerticalLayout {
+                for t[i] in RsPipe.tvs: Rectangle {
+                    height: 60px;
+                    TouchArea { clicked => { RsPipe.cast-to(i); } }
+                    Icon { x: 24px; d: Icons.cast; size: 22px; tint: Theme.on-surface-variant; }
+                    Text { x: 64px; width: parent.width - 80px; height: parent.height; vertical-alignment: center; text: t; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; overflow: elide; }
+                }
+            }
+        }
     }
 }
 
@@ -1027,9 +1281,9 @@ export component RsPipeApp inherits Rectangle {
         if RsPipe.detail == "list": ListPage { }
     }
 
-    // FORK ONLY: a phone turned sideways (under 600px tall: not a tablet)
-    // shows the playing video on the whole screen
-    if RsPipe.video-on && RsPipe.detail == "video" && root.width > root.height && root.height < 600px: VideoPlayer { }
+    // FORK ONLY: a phone turned sideways (under 600px tall: not a tablet), or
+    // the full-screen button, shows the playing video on the whole screen
+    if RsPipe.video-on && RsPipe.detail == "video" && (RsPipe.full || (root.width > root.height && root.height < 600px)): VideoPlayer { whole: true; inset: root.top-inset; }
 
     // the menu of the home bar
     if root.menu: Rectangle {
@@ -1047,6 +1301,8 @@ export component RsPipeApp inherits Rectangle {
     }
 
     SaveSheet { }
+    OptionsSheet { }
+    CastSheet { }
 }
 
 // ---- the window of the program of its own ----

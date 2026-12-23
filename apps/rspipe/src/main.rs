@@ -1,14 +1,17 @@
-//! RSPipe for Cheip OS: YouTube through its official Data API, written in
+//! RSPipe for Cheip OS: YouTube through its web pages (FORK ONLY) or its official Data API, written in
 //! Rust and Slint for phones with 1 GB of memory, with content filters and
 //! services as plugins (service.rs). Videos play in YouTube's own player.
 //! This is the program of its own; the shell can hold the same files.
 
 slint::include_modules!();
 
+mod cast;
 mod extras;
 mod filter;
+mod innertube;
 mod library;
 mod service;
+mod sites;
 mod stream;
 mod ui;
 mod worker;

@@ -17,6 +17,10 @@ const MAX_SEARCHES: usize = 50;
 #[serde(default)]
 pub struct Settings {
     pub key: String,
+    /// FORK ONLY: off reads YouTube's web pages, with no key
+    pub use_api: bool,
+    /// FORK ONLY: the web pages' Trending topic (Music, Gaming, News, Sports, Live)
+    pub topic: u8,
     /// two capital letters, for Trending
     pub region: String,
     pub safe: bool,
@@ -31,12 +35,31 @@ pub struct Settings {
     /// FORK ONLY: DeArrow's titles and pictures, Return YouTube Dislike's counts
     pub dearrow: bool,
     pub dislikes: bool,
+    /// FORK ONLY: SponsorBlock skips sponsors and reminders to subscribe
+    pub sponsorblock: bool,
+    /// FORK ONLY: the player's picture height (0: the one 360p file), its
+    /// speed, and the subtitles' language code ("" off)
+    pub quality: u32,
+    pub speed: f32,
+    pub subs: String,
+    /// FORK ONLY: the sound's language ("" the video's own); what a slide on
+    /// the left and on the right of the whole-screen player moves (0 the
+    /// light, 1 the sound, 2 nothing) and how far a double tap jumps (seconds,
+    /// 0 off); subtitles saved with each download; the site searched ("" YouTube)
+    pub voice: String,
+    pub slide_left: u8,
+    pub slide_right: u8,
+    pub jump: u32,
+    pub sub_files: bool,
+    pub site: String,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Settings {
             key: String::new(),
+            use_api: false,
+            topic: 0,
             region: "US".into(),
             safe: true,
             start_tab: 0,
@@ -46,6 +69,16 @@ impl Default for Settings {
             floating: true,
             dearrow: true,
             dislikes: true,
+            sponsorblock: true,
+            quality: 0,
+            speed: 1.0,
+            subs: String::new(),
+            voice: String::new(),
+            slide_left: 0,
+            slide_right: 1,
+            jump: 10,
+            sub_files: false,
+            site: String::new(),
         }
     }
 }

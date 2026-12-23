@@ -34,6 +34,22 @@ fn pick(v: &Value, id: &str) -> (Option<String>, Option<String>) {
     (title, thumb)
 }
 
+/// The parts of the video SponsorBlock's users marked as a sponsor,
+/// self-promotion or a reminder to subscribe, as (start, end) seconds
+pub fn segments(id: &str) -> Vec<(f64, f64)> {
+    if !super::stream::valid_id(id) {
+        return Vec::new();
+    }
+    let url = format!("https://sponsor.ajay.app/api/skipSegments?videoID={id}&category=sponsor&category=selfpromo&category=interaction");
+    get(&url).ok().flatten().map(|v| skips(&v)).unwrap_or_default()
+}
+
+/// only the parts to skip: others are just marked (a highlight, a full video)
+fn skips(v: &Value) -> Vec<(f64, f64)> {
+    let parts = v.as_array().map(Vec::as_slice).unwrap_or_default();
+    parts.iter().filter(|s| s["actionType"] == "skip").filter_map(|s| Some((s["segment"][0].as_f64()?, s["segment"][1].as_f64()?))).collect()
+}
+
 /// Return YouTube Dislike's estimate of the video's dislikes
 pub fn dislikes(id: &str) -> Result<Option<u64>, String> {
     if !super::stream::valid_id(id) {
@@ -63,5 +79,17 @@ mod tests {
         assert_eq!(pick(&none, "abcdefghijk"), (None, None));
         assert!(branding("bad id").is_err());
         assert!(dislikes("x").is_err());
+    }
+
+    #[test]
+    fn skips_only_the_parts_to_skip() {
+        let v: Value = serde_json::from_str(
+            r#"[{"segment":[10.5,42.0],"category":"sponsor","actionType":"skip"},
+                {"segment":[60,60],"category":"poi_highlight","actionType":"poi"},
+                {"segment":[300,315.25],"category":"interaction","actionType":"skip"}]"#,
+        )
+        .unwrap();
+        assert_eq!(skips(&v), [(10.5, 42.0), (300.0, 315.25)]);
+        assert!(segments("bad id").is_empty());
     }
 }

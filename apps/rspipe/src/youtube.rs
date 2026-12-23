@@ -54,7 +54,7 @@ impl Service for YouTube {
         "YouTube"
     }
 
-    fn trending(&self, region: &str, page: Option<&str>) -> Result<Page<Video>, Error> {
+    fn trending(&self, region: &str, _topic: usize, page: Option<&str>) -> Result<Page<Video>, Error> {
         let v = self.get(
             "videos",
             &[("part", VIDEO_PARTS), ("chart", "mostPopular"), ("regionCode", region), ("maxResults", "25"), ("pageToken", page.unwrap_or(""))],
@@ -229,6 +229,7 @@ fn video(it: &Value) -> Video {
         paid: it["paidProductPlacementDetails"]["hasPaidProductPlacement"].as_bool().unwrap_or(false),
         thumb: thumb(&sn["thumbnails"]),
         description: unescape(&s(&sn["description"])),
+        short: false,
     }
 }
 

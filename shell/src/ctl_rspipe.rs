@@ -1,14 +1,20 @@
 //! RSPipe inside the shell: the YouTube app whose files live in apps/rspipe.
 //! Here only what ties it to the system: the browser, the Share sheet, the
 //! network permission, the phone's language and (FORK ONLY) the video player.
+#[path = "../../apps/rspipe/src/cast.rs"]
+mod cast;
 #[path = "../../apps/rspipe/src/extras.rs"]
 mod extras;
 #[path = "../../apps/rspipe/src/filter.rs"]
 mod filter;
+#[path = "../../apps/rspipe/src/innertube.rs"]
+mod innertube;
 #[path = "../../apps/rspipe/src/library.rs"]
 mod library;
 #[path = "../../apps/rspipe/src/service.rs"]
 mod service;
+#[path = "../../apps/rspipe/src/sites.rs"]
+mod sites;
 #[path = "../../apps/rspipe/src/stream.rs"]
 mod stream;
 #[path = "../../apps/rspipe/src/ui.rs"]
@@ -40,6 +46,24 @@ pub fn wire(ui: &Win) {
         shown: |ui| {
             let s = ui.global::<crate::Shell>();
             s.get_app_open() && s.get_app_id() == "rspipe" && !crate::ctl_wl::standby()
+        },
+        video_rate: video::rate,
+        // the media volume and the light, as the shell's own sliders set them
+        level: |ui, volume| {
+            let s = ui.global::<crate::Sys>();
+            if volume { s.get_media_volume() } else { s.get_brightness() }
+        },
+        set_level: |ui, volume, v| {
+            let s = ui.global::<crate::Sys>();
+            if volume {
+                s.set_media_volume(v);
+                s.invoke_media_volume_changed(v);
+            } else {
+                // never a black screen
+                let v = v.max(0.02);
+                s.set_brightness(v);
+                s.invoke_brightness_changed(v);
+            }
         },
     });
     ui::wire(ui);
@@ -87,7 +111,8 @@ mod video {
             ui.global::<crate::Nova>().invoke_video_close();
         }
         let weak = std::sync::Mutex::new(ui.as_weak());
-        let p = crate::player::Player::new(720, move |w, h, data| {
+        // up to 720p (a quality chosen); smaller pictures pass as they are
+        let p = crate::player::Player::new(1280, move |w, h, data| {
             let weak = weak.lock().map(|g| g.clone()).ok();
             let _ = slint::invoke_from_event_loop(move || {
                 let Some(ui) = weak.and_then(|w| w.upgrade()) else { return };
@@ -98,6 +123,7 @@ mod video {
             });
         });
         let Ok(mut p) = p else { return false };
+        p.keep_pitch();
         if p.load_uri(url).is_err() {
             return false;
         }
@@ -110,6 +136,14 @@ mod video {
             if let Some(p) = x.borrow_mut().as_mut() {
                 let on = !p.is_playing();
                 p.set_playing(on);
+            }
+        });
+    }
+
+    pub fn rate(r: f64) {
+        P.with(|x| {
+            if let Some(p) = x.borrow_mut().as_mut() {
+                p.set_rate(r);
             }
         });
     }
@@ -145,7 +179,7 @@ mod video {
                 crate::player::Event::Error(e) => return (0.0, 0.0, false, false, e),
                 _ => {}
             }
-            (p.position() as f64, p.duration() as f64, p.is_playing(), ended, String::new())
+            (p.seconds(), p.duration() as f64, p.is_playing(), ended, String::new())
         })
     }
 }

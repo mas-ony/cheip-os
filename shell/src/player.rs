@@ -77,6 +77,11 @@ mod stub {
         pub fn seek_fraction(&self, f: f32) {
             self.pos.set(self.dur as f64 * f.clamp(0.0, 1.0) as f64);
         }
+        pub fn seconds(&self) -> f64 {
+            self.pos.get()
+        }
+        pub fn set_rate(&mut self, _rate: f64) {}
+        pub fn keep_pitch(&self) {}
         pub fn poll(&self) -> Event {
             if self.playing {
                 self.pos.set(self.pos.get() + 0.25);
@@ -102,6 +107,8 @@ pub struct Player {
     playbin: gst::Element,
     _sink: gst_app::AppSink,
     playing: bool,
+    /// the speed: every seek keeps it
+    rate: f64,
 }
 
 /// Media volume of the players, against the hardware level (the system
@@ -162,7 +169,7 @@ impl Player {
         }
         playbin.set_property("volume", gain());
         PLAYBINS.lock().unwrap_or_else(|e| e.into_inner()).push(playbin.downgrade());
-        Ok(Player { playbin, _sink: sink, playing: false })
+        Ok(Player { playbin, _sink: sink, playing: false, rate: 1.0 })
     }
 
     pub fn load(&mut self, path: &Path) -> Result<(), String> {
@@ -171,6 +178,7 @@ impl Player {
         self.playbin.set_property("uri", &uri);
         self.playbin.set_state(gst::State::Playing).map_err(|e| e.to_string())?;
         self.playing = true;
+        self.rate = 1.0;
         Ok(())
     }
 
@@ -180,6 +188,7 @@ impl Player {
         self.playbin.set_property("uri", uri);
         self.playbin.set_state(gst::State::Playing).map_err(|e| e.to_string())?;
         self.playing = true;
+        self.rate = 1.0;
         Ok(())
     }
 
@@ -208,7 +217,28 @@ impl Player {
     pub fn seek_fraction(&self, f: f32) {
         let d = self.playbin.query_duration::<gst::ClockTime>().unwrap_or(gst::ClockTime::ZERO);
         let t = gst::ClockTime::from_nseconds((d.nseconds() as f64 * f.clamp(0.0, 1.0) as f64) as u64);
-        let _ = self.playbin.seek_simple(gst::SeekFlags::FLUSH | gst::SeekFlags::KEY_UNIT, t);
+        let _ = self.playbin.seek(self.rate, gst::SeekFlags::FLUSH | gst::SeekFlags::KEY_UNIT, gst::SeekType::Set, t, gst::SeekType::None, gst::ClockTime::NONE);
+    }
+
+    /// The place to the millisecond (subtitles, SponsorBlock)
+    pub fn seconds(&self) -> f64 {
+        self.playbin.query_position::<gst::ClockTime>().map_or(0.0, |t| t.nseconds() as f64 / 1e9)
+    }
+
+    /// Faster or slower from where it is (a seek: GStreamer's way)
+    pub fn set_rate(&mut self, rate: f64) {
+        self.rate = rate;
+        if let Some(t) = self.playbin.query_position::<gst::ClockTime>() {
+            let _ = self.playbin.seek(rate, gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE, gst::SeekType::Set, t, gst::SeekType::None, gst::ClockTime::NONE);
+        }
+    }
+
+    /// Voices keep their pitch at other speeds; before load_uri (playbin
+    /// takes its filter when it starts)
+    pub fn keep_pitch(&self) {
+        if let Ok(f) = gst::parse::bin_from_description("audioconvert ! scaletempo ! audioconvert", true) {
+            self.playbin.set_property("audio-filter", &f);
+        }
     }
 
     /// Da chiamare ogni tanto dal thread della UI

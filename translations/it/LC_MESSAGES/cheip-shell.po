@@ -35,7 +35,7 @@ msgstr "Riconoscimenti"
 msgid "Made with the help of {} on GitHub. Thank you!"
 msgstr "Fatta con l'aiuto di {} su GitHub. Grazie!"
 
-#: shell/ui/apps.slint:77 apps/rspipe/ui/app.slint:569 apps/novagram/src/tg.rs:326
+#: shell/ui/apps.slint:77 apps/rspipe/ui/app.slint:649 apps/novagram/src/tg.rs:326
 msgid "Today"
 msgstr "Oggi"
 
@@ -182,11 +182,11 @@ msgstr "Avvio della fotocamera…"
 msgid "Connecting…"
 msgstr "Connessione…"
 
-#: shell/ui/audio.slint:100 apps/rspipe/src/ui.rs:325
+#: shell/ui/audio.slint:100 apps/rspipe/src/ui.rs:334
 msgid "LIVE"
 msgstr "IN DIRETTA"
 
-#: shell/ui/audio.slint:123 shell/ui/screens.slint:705 apps/novagram/src/tg.rs:348
+#: shell/ui/audio.slint:123 shell/ui/screens.slint:705 apps/rspipe/ui/app.slint:515
 msgid "Music"
 msgstr "Musica"
 
@@ -306,7 +306,7 @@ msgstr "Timer"
 msgid "Stopwatch"
 msgstr "Cronometro"
 
-#: shell/ui/clock.slint:552
+#: shell/ui/clock.slint:552 apps/rspipe/ui/app.slint:990
 msgid "Stop"
 msgstr "Ferma"
 
@@ -834,7 +834,7 @@ msgstr "Non letti"
 msgid "Search your messages"
 msgstr "Cerca nei messaggi"
 
-#: shell/ui/messages.slint:197 apps/rspipe/ui/app.slint:552
+#: shell/ui/messages.slint:197 apps/rspipe/ui/app.slint:632
 msgid "No results"
 msgstr "Nessun risultato"
 
@@ -1146,7 +1146,7 @@ msgstr "Telecomando TV"
 msgid "Delete this TV"
 msgstr "Elimina questa TV"
 
-#: shell/ui/remote.slint:266
+#: shell/ui/remote.slint:266 apps/rspipe/ui/app.slint:804 apps/rspipe/ui/app.slint:805
 msgid "Volume"
 msgstr "Volume"
 
@@ -1158,7 +1158,7 @@ msgstr "Canale"
 msgid "Choose your TV"
 msgstr "Scegli la tua TV"
 
-#: shell/ui/screens.slint:147 apps/rspipe/ui/app.slint:824
+#: shell/ui/screens.slint:147 apps/rspipe/ui/app.slint:1013
 msgid "Play"
 msgstr "Riproduci"
 
@@ -1442,7 +1442,7 @@ msgstr "Tieni premuta un'app e trascinala fuori"
 msgid "On"
 msgstr "Attivo"
 
-#: shell/ui/screens.slint:2004 shell/src/ctl_settings.rs:785
+#: shell/ui/screens.slint:2004 apps/rspipe/ui/app.slint:806 apps/rspipe/ui/app.slint:1178
 msgid "Off"
 msgstr "Disattivo"
 
@@ -1474,7 +1474,7 @@ msgstr "Nessuna notifica"
 msgid "Notifications"
 msgstr "Notifiche"
 
-#: shell/ui/screens.slint:2261 shell/ui/screens.slint:2697 apps/rspipe/ui/app.slint:516
+#: shell/ui/screens.slint:2261 shell/ui/screens.slint:2697 apps/rspipe/ui/app.slint:595
 msgid "Clear all"
 msgstr "Cancella tutto"
 
@@ -1902,7 +1902,7 @@ msgstr "Navigazione con 3 pulsanti"
 msgid "Gesture navigation"
 msgstr "Navigazione con gesti"
 
-#: shell/ui/settings.slint:553 shell/src/ctl_settings.rs:721 shell/src/ctl_settings.rs:775
+#: shell/ui/settings.slint:553 apps/rspipe/ui/app.slint:802 shell/src/ctl_settings.rs:721
 msgid "Gestures"
 msgstr "Gesti"
 
@@ -2342,7 +2342,7 @@ msgstr "Sole"
 msgid "Next hours"
 msgstr "Prossime ore"
 
-#: shell/ui/weather.slint:105 apps/rspipe/ui/app.slint:569 apps/rspipe/src/ui.rs:710
+#: shell/ui/weather.slint:105 apps/rspipe/ui/app.slint:649 apps/rspipe/src/ui.rs:760
 msgid "This week"
 msgstr "Questa settimana"
 
@@ -2522,7 +2522,7 @@ msgstr "Chat"
 msgid "Groups"
 msgstr "Gruppi"
 
-#: apps/novagram/ui/app.slint:446 apps/rspipe/ui/app.slint:537
+#: apps/novagram/ui/app.slint:446 apps/rspipe/ui/app.slint:617
 msgid "Channels"
 msgstr "Canali"
 
@@ -2622,7 +2622,7 @@ msgstr "Uscire da questo canale?"
 msgid "Delete this chat? Only for you."
 msgstr "Eliminare questa chat? Solo per te."
 
-#: apps/novagram/ui/app.slint:1001 shell/src/calendar.rs
+#: apps/novagram/ui/app.slint:1001 apps/rspipe/ui/app.slint:1030 shell/src/calendar.rs
 msgid "Clear"
 msgstr "Sereno"
 
@@ -2946,415 +2946,583 @@ msgstr "Questo file ha modifiche non salvate."
 msgid "Discard"
 msgstr "Scarta"
 
-#: apps/rspipe/ui/app.slint:224
+#: apps/rspipe/ui/app.slint:284
 msgid "Show more"
 msgstr "Mostra altro"
 
-#: apps/rspipe/ui/app.slint:360
+#: apps/rspipe/ui/app.slint:420
 msgid "not valid"
 msgstr "non valida"
 
-#: apps/rspipe/ui/app.slint:380
+#: apps/rspipe/ui/app.slint:440
 msgid "Regular expression"
 msgstr "Espressione regolare"
 
-#: apps/rspipe/ui/app.slint:432
+#: apps/rspipe/ui/app.slint:492
 msgid "Add your YouTube API key"
 msgstr "Aggiungi la tua chiave API di YouTube"
 
-#: apps/rspipe/ui/app.slint:433
+#: apps/rspipe/ui/app.slint:493
 msgid "RSPipe talks to YouTube through its official API, with a free key of your own from Google Cloud. It stays on this phone."
 msgstr "RSPipe parla con YouTube tramite la sua API ufficiale, con una chiave gratuita tutta tua di Google Cloud. Resta su questo telefono."
 
-#: apps/rspipe/ui/app.slint:436
+#: apps/rspipe/ui/app.slint:496
 msgid "Open Settings"
 msgstr "Apri Impostazioni"
 
-#: apps/rspipe/ui/app.slint:452 apps/rspipe/ui/app.slint:476
+#: apps/rspipe/ui/app.slint:515
+msgid "Gaming"
+msgstr "Videogiochi"
+
+#: apps/rspipe/ui/app.slint:515
+msgid "News"
+msgstr "Notizie"
+
+#: apps/rspipe/ui/app.slint:515
+msgid "Sports"
+msgstr "Sport"
+
+#: apps/rspipe/ui/app.slint:515
+msgid "Live"
+msgstr "In diretta"
+
+#: apps/rspipe/ui/app.slint:521 apps/rspipe/ui/app.slint:545
 msgid "No subscriptions yet"
 msgstr "Ancora nessuna iscrizione"
 
-#: apps/rspipe/ui/app.slint:452
+#: apps/rspipe/ui/app.slint:521
 msgid "Nothing new"
 msgstr "Niente di nuovo"
 
-#: apps/rspipe/ui/app.slint:453
+#: apps/rspipe/ui/app.slint:522
 msgid "Subscribe to channels and their new videos show up here"
 msgstr "Iscriviti ai canali e i loro nuovi video compaiono qui"
 
-#: apps/rspipe/ui/app.slint:453
+#: apps/rspipe/ui/app.slint:522
 msgid "Tap refresh to look again"
 msgstr "Tocca aggiorna per guardare di nuovo"
 
-#: apps/rspipe/ui/app.slint:456
+#: apps/rspipe/ui/app.slint:525
 msgid "Nothing here yet"
 msgstr "Ancora niente qui"
 
-#: apps/rspipe/ui/app.slint:456
+#: apps/rspipe/ui/app.slint:525
 msgid "Check the internet, then refresh"
 msgstr "Controlla la connessione, poi aggiorna"
 
-#: apps/rspipe/ui/app.slint:471
+#: apps/rspipe/ui/app.slint:540
 msgid "Subscriptions"
 msgstr "Iscrizioni"
 
-#: apps/rspipe/ui/app.slint:471 apps/rspipe/ui/app.slint:537 apps/rspipe/ui/app.slint:893
+#: apps/rspipe/ui/app.slint:540 apps/rspipe/ui/app.slint:617 apps/rspipe/ui/app.slint:1099
 msgid "Playlists"
 msgstr "Playlist"
 
-#: apps/rspipe/ui/app.slint:476
+#: apps/rspipe/ui/app.slint:545
 msgid "Open a channel and tap Subscribe. No Google account needed: they stay on this phone"
 msgstr "Apri un canale e tocca Iscriviti. Non serve un account Google: restano su questo telefono"
 
-#: apps/rspipe/ui/app.slint:504
+#: apps/rspipe/ui/app.slint:576
 msgid "Search YouTube"
 msgstr "Cerca su YouTube"
 
-#: apps/rspipe/ui/app.slint:511
+#: apps/rspipe/ui/app.slint:576
+msgid "Search {}"
+msgstr "Cerca su {}"
+
+#: apps/rspipe/ui/app.slint:590
 msgid "Search videos, channels and playlists"
 msgstr "Cerca video, canali e playlist"
 
-#: apps/rspipe/ui/app.slint:511
+#: apps/rspipe/ui/app.slint:590
+msgid "Search videos"
+msgstr "Cerca video"
+
+#: apps/rspipe/ui/app.slint:590
 msgid "Each search uses 100 of the key's 10,000 daily units"
 msgstr "Ogni ricerca usa 100 delle 10.000 unità giornaliere della chiave"
 
-#: apps/rspipe/ui/app.slint:513
+#: apps/rspipe/ui/app.slint:592
 msgid "Your searches"
 msgstr "Le tue ricerche"
 
-#: apps/rspipe/ui/app.slint:537 apps/rspipe/ui/app.slint:609 apps/rspipe/ui/app.slint:673
+#: apps/rspipe/ui/app.slint:617 apps/rspipe/ui/app.slint:689 apps/rspipe/ui/app.slint:773
 msgid "Videos"
 msgstr "Video"
 
-#: apps/rspipe/ui/app.slint:544
+#: apps/rspipe/ui/app.slint:624
 msgid "Relevance"
 msgstr "Pertinenza"
 
-#: apps/rspipe/ui/app.slint:544
+#: apps/rspipe/ui/app.slint:624
 msgid "Newest"
 msgstr "Più recenti"
 
-#: apps/rspipe/ui/app.slint:544
+#: apps/rspipe/ui/app.slint:624
 msgid "Most viewed"
 msgstr "Più visti"
 
-#: apps/rspipe/ui/app.slint:552
+#: apps/rspipe/ui/app.slint:632
 msgid "Try other words or another type"
 msgstr "Prova altre parole o un altro tipo"
 
-#: apps/rspipe/ui/app.slint:557 apps/rspipe/ui/app.slint:1042
+#: apps/rspipe/ui/app.slint:637 apps/rspipe/ui/app.slint:1296
 msgid "History"
 msgstr "Cronologia"
 
-#: apps/rspipe/ui/app.slint:560
+#: apps/rspipe/ui/app.slint:640
 msgid "Watched"
 msgstr "Guardati"
 
-#: apps/rspipe/ui/app.slint:560
+#: apps/rspipe/ui/app.slint:640
 msgid "Searches"
 msgstr "Ricerche"
 
-#: apps/rspipe/ui/app.slint:569 apps/rspipe/src/ui.rs:711
+#: apps/rspipe/ui/app.slint:649 apps/rspipe/src/ui.rs:761
 msgid "This month"
 msgstr "Questo mese"
 
-#: apps/rspipe/ui/app.slint:572
+#: apps/rspipe/ui/app.slint:652
 msgid "Nothing watched here"
 msgstr "Niente guardato qui"
 
-#: apps/rspipe/ui/app.slint:572
+#: apps/rspipe/ui/app.slint:652
 msgid "Videos you play show up here, on this phone only"
 msgstr "I video che guardi compaiono qui, solo su questo telefono"
 
-#: apps/rspipe/ui/app.slint:579
+#: apps/rspipe/ui/app.slint:659
 msgid "Clear history"
 msgstr "Cancella cronologia"
 
-#: apps/rspipe/ui/app.slint:584
+#: apps/rspipe/ui/app.slint:664
 msgid "No searches"
 msgstr "Nessuna ricerca"
 
-#: apps/rspipe/ui/app.slint:597
+#: apps/rspipe/ui/app.slint:677
 msgid "Clear searches"
 msgstr "Cancella ricerche"
 
-#: apps/rspipe/ui/app.slint:603 apps/rspipe/ui/app.slint:696 apps/rspipe/ui/app.slint:1043
+#: apps/rspipe/ui/app.slint:683 apps/rspipe/ui/app.slint:796 apps/rspipe/ui/app.slint:1297
 msgid "Filters"
 msgstr "Filtri"
 
-#: apps/rspipe/ui/app.slint:610
+#: apps/rspipe/ui/app.slint:690
 msgid "Hide Shorts"
 msgstr "Nascondi gli Shorts"
 
-#: apps/rspipe/ui/app.slint:610
+#: apps/rspipe/ui/app.slint:690
 msgid "Videos of a minute or less"
 msgstr "Video di un minuto o meno"
 
-#: apps/rspipe/ui/app.slint:611
+#: apps/rspipe/ui/app.slint:691
 msgid "Hide paid promotions"
 msgstr "Nascondi le promozioni a pagamento"
 
-#: apps/rspipe/ui/app.slint:611
+#: apps/rspipe/ui/app.slint:691
 msgid "Videos that say they include one"
 msgstr "Video che dichiarano di includerne una"
 
-#: apps/rspipe/ui/app.slint:612
+#: apps/rspipe/ui/app.slint:692
 msgid "Hide videos whose title has"
 msgstr "Nascondi i video il cui titolo contiene"
 
-#: apps/rspipe/ui/app.slint:614 apps/rspipe/ui/app.slint:620
+#: apps/rspipe/ui/app.slint:694 apps/rspipe/ui/app.slint:700
 msgid "A word, or a regular expression"
 msgstr "Una parola, o un'espressione regolare"
 
-#: apps/rspipe/ui/app.slint:615
+#: apps/rspipe/ui/app.slint:695
 msgid "Hide these channels"
 msgstr "Nascondi questi canali"
 
-#: apps/rspipe/ui/app.slint:617
+#: apps/rspipe/ui/app.slint:697
 msgid "Channel name or id"
 msgstr "Nome o id del canale"
 
-#: apps/rspipe/ui/app.slint:618
+#: apps/rspipe/ui/app.slint:698
 msgid "Hide comments with"
 msgstr "Nascondi i commenti con"
 
-#: apps/rspipe/ui/app.slint:621
+#: apps/rspipe/ui/app.slint:701
 msgid "Hide comments by"
 msgstr "Nascondi i commenti di"
 
-#: apps/rspipe/ui/app.slint:623
+#: apps/rspipe/ui/app.slint:703
 msgid "A user's name"
 msgstr "Il nome di un utente"
 
-#: apps/rspipe/ui/app.slint:628
+#: apps/rspipe/ui/app.slint:708
 msgid "Hide comments with fewer likes than"
 msgstr "Nascondi i commenti con meno Mi piace di"
 
-#: apps/rspipe/ui/app.slint:645
+#: apps/rspipe/ui/app.slint:744
 msgid "YouTube API key"
 msgstr "Chiave API di YouTube"
 
-#: apps/rspipe/ui/app.slint:651
+#: apps/rspipe/ui/app.slint:745
+msgid "Use the YouTube API"
+msgstr "Usa l'API di YouTube"
+
+#: apps/rspipe/ui/app.slint:745
+msgid "Off: reads YouTube's web pages, with no key"
+msgstr "Disattivato: legge le pagine web di YouTube, senza chiave"
+
+#: apps/rspipe/ui/app.slint:751
 msgid "No key yet"
 msgstr "Ancora nessuna chiave"
 
-#: apps/rspipe/ui/app.slint:659
+#: apps/rspipe/ui/app.slint:759
 msgid "Paste a key"
 msgstr "Incolla una chiave"
 
-#: apps/rspipe/ui/app.slint:666
+#: apps/rspipe/ui/app.slint:766
 msgid "1. Open Google Cloud and make a project (free).\n2. Turn on \"YouTube Data API v3\" for it.\n3. Credentials, Create credentials, API key. Paste it here.\nThe key is yours: it stays on this phone and goes only to YouTube."
 msgstr "1. Apri Google Cloud e crea un progetto (gratis).\n2. Attiva \"YouTube Data API v3\" per il progetto.\n3. Credenziali, Crea credenziali, Chiave API. Incollala qui.\nLa chiave è tua: resta su questo telefono e va solo a YouTube."
 
-#: apps/rspipe/ui/app.slint:670
+#: apps/rspipe/ui/app.slint:770
 msgid "Open Google Cloud"
 msgstr "Apri Google Cloud"
 
-#: apps/rspipe/ui/app.slint:671
+#: apps/rspipe/ui/app.slint:771
 msgid "Help"
 msgstr "Aiuto"
 
-#: apps/rspipe/ui/app.slint:676
+#: apps/rspipe/ui/app.slint:776
 msgid "Trending in"
 msgstr "Di tendenza in"
 
-#: apps/rspipe/ui/app.slint:682
+#: apps/rspipe/ui/app.slint:782
 msgid "Set"
 msgstr "Imposta"
 
-#: apps/rspipe/ui/app.slint:684
+#: apps/rspipe/ui/app.slint:784
 msgid "Safe search"
 msgstr "Ricerca sicura"
 
-#: apps/rspipe/ui/app.slint:684
+#: apps/rspipe/ui/app.slint:784
 msgid "Leave out results for adults"
 msgstr "Esclude i risultati per adulti"
 
-#: apps/rspipe/ui/app.slint:685
+#: apps/rspipe/ui/app.slint:785
 msgid "Load pictures"
 msgstr "Carica le immagini"
 
-#: apps/rspipe/ui/app.slint:685
+#: apps/rspipe/ui/app.slint:785
 msgid "Off: lists without thumbnails, less data"
 msgstr "Disattivato: elenchi senza miniature, meno dati"
 
-#: apps/rspipe/ui/app.slint:688
+#: apps/rspipe/ui/app.slint:788
 msgid "Start on"
 msgstr "Apri su"
 
-#: apps/rspipe/ui/app.slint:691 apps/rspipe/ui/app.slint:1009
+#: apps/rspipe/ui/app.slint:791 apps/rspipe/ui/app.slint:1263
 msgid "Trending"
 msgstr "Tendenze"
 
-#: apps/rspipe/ui/app.slint:691 apps/rspipe/ui/app.slint:1010
+#: apps/rspipe/ui/app.slint:791 apps/rspipe/ui/app.slint:1264
 msgid "Feed"
 msgstr "Feed"
 
-#: apps/rspipe/ui/app.slint:691 apps/rspipe/ui/app.slint:1011
+#: apps/rspipe/ui/app.slint:791 apps/rspipe/ui/app.slint:1265
 msgid "Library"
 msgstr "Raccolta"
 
-#: apps/rspipe/ui/app.slint:696
+#: apps/rspipe/ui/app.slint:796
 msgid "Words, channels, Shorts, comments"
 msgstr "Parole, canali, Shorts, commenti"
 
-#: apps/rspipe/ui/app.slint:697
+#: apps/rspipe/ui/app.slint:797
 msgid "Playback"
 msgstr "Riproduzione"
 
-#: apps/rspipe/ui/app.slint:698
+#: apps/rspipe/ui/app.slint:798
 msgid "Audio only"
 msgstr "Solo audio"
 
-#: apps/rspipe/ui/app.slint:698
+#: apps/rspipe/ui/app.slint:798
 msgid "Just the sound, for less data"
 msgstr "Solo il suono, per meno dati"
 
-#: apps/rspipe/ui/app.slint:699
+#: apps/rspipe/ui/app.slint:799
 msgid "Background playback"
 msgstr "Riproduzione in background"
 
-#: apps/rspipe/ui/app.slint:699
+#: apps/rspipe/ui/app.slint:799
 msgid "Plays on with RSPipe hidden"
 msgstr "Continua con RSPipe nascosta"
 
-#: apps/rspipe/ui/app.slint:700
+#: apps/rspipe/ui/app.slint:800
 msgid "Floating player"
 msgstr "Lettore mobile"
 
-#: apps/rspipe/ui/app.slint:700
+#: apps/rspipe/ui/app.slint:800
 msgid "A small window over other apps"
 msgstr "Una piccola finestra sopra le altre app"
 
-#: apps/rspipe/ui/app.slint:701
+#: apps/rspipe/ui/app.slint:801
+msgid "Download subtitles"
+msgstr "Scarica i sottotitoli"
+
+#: apps/rspipe/ui/app.slint:801
+msgid "Beside each video you download"
+msgstr "Accanto a ogni video che scarichi"
+
+#: apps/rspipe/ui/app.slint:803
+msgid "In the whole-screen player: slide up or down on a side, double tap a side to jump, pinch to fill the screen."
+msgstr "Nel lettore a schermo intero: scorri in su o in giù su un lato, tocca due volte un lato per saltare, allarga due dita per riempire lo schermo."
+
+#: apps/rspipe/ui/app.slint:804
+msgid "Slide on the left"
+msgstr "Scorrimento a sinistra"
+
+#: apps/rspipe/ui/app.slint:804 apps/rspipe/ui/app.slint:805 apps/rspipe/src/ui.rs:1836
+msgid "Brightness"
+msgstr "Luminosità"
+
+#: apps/rspipe/ui/app.slint:804 apps/rspipe/ui/app.slint:805
+msgid "Nothing"
+msgstr "Niente"
+
+#: apps/rspipe/ui/app.slint:805
+msgid "Slide on the right"
+msgstr "Scorrimento a destra"
+
+#: apps/rspipe/ui/app.slint:806
+msgid "Double tap a side"
+msgstr "Doppio tocco su un lato"
+
+#: apps/rspipe/ui/app.slint:807
 msgid "From other services"
 msgstr "Da altri servizi"
 
-#: apps/rspipe/ui/app.slint:702
+#: apps/rspipe/ui/app.slint:808
 msgid "DeArrow"
 msgstr "DeArrow"
 
-#: apps/rspipe/ui/app.slint:702
+#: apps/rspipe/ui/app.slint:808
 msgid "Titles without clickbait"
 msgstr "Titoli senza clickbait"
 
-#: apps/rspipe/ui/app.slint:703
+#: apps/rspipe/ui/app.slint:809
 msgid "Dislike counts"
 msgstr "Conteggio dei Non mi piace"
 
-#: apps/rspipe/ui/app.slint:703
+#: apps/rspipe/ui/app.slint:809
 msgid "From Return YouTube Dislike"
 msgstr "Da Return YouTube Dislike"
 
-#: apps/rspipe/ui/app.slint:704
+#: apps/rspipe/ui/app.slint:810
+msgid "SponsorBlock"
+msgstr "SponsorBlock"
+
+#: apps/rspipe/ui/app.slint:810
+msgid "Skips sponsors and reminders to subscribe"
+msgstr "Salta gli sponsor e gli inviti a iscriversi"
+
+#: apps/rspipe/ui/app.slint:811
+msgid "Other sites"
+msgstr "Altri siti"
+
+#: apps/rspipe/ui/app.slint:813
+msgid "Search picks the site. SoundCloud is built in. To add a site, put a plugin file in Files, in .local/share/cheip-rspipe/sites, named for example nico.json, with a line like the one below: the site's name and yt-dlp's search word for it. Not every site's videos can play here."
+msgstr "La ricerca sceglie il sito. SoundCloud è già incluso. Per aggiungere un sito, metti un file plugin in File, in .local/share/cheip-rspipe/sites, chiamato per esempio nico.json, con una riga come quella qui sotto: il nome del sito e la parola di ricerca di yt-dlp per quel sito. Non tutti i video dei siti si possono riprodurre qui."
+
+#: apps/rspipe/ui/app.slint:816
 msgid "About"
 msgstr "Informazioni"
 
-#: apps/rspipe/ui/app.slint:706
-msgid "RSPipe uses YouTube's official API for its lists and search. Videos play in its own player, with the file found by yt-dlp. DeArrow and Return YouTube Dislike, when on, get each video's ID. Not made by YouTube or Google."
-msgstr "RSPipe usa l'API ufficiale di YouTube per le liste e la ricerca. I video si riproducono nel suo lettore, con il file trovato da yt-dlp. DeArrow e Return YouTube Dislike, se attivi, ricevono l'ID di ogni video. Non è fatta da YouTube o Google."
+#: apps/rspipe/ui/app.slint:818
+msgid "RSPipe reads YouTube's web pages for its lists and search, or YouTube's official API with your key when that is on. Videos play in its own player, with the file found by yt-dlp. DeArrow, SponsorBlock and Return YouTube Dislike, when on, get each video's ID. Not made by YouTube or Google."
+msgstr "RSPipe legge le pagine web di YouTube per le liste e la ricerca, oppure usa l'API ufficiale di YouTube con la tua chiave, se attiva. I video si riproducono nel suo lettore, con il file trovato da yt-dlp. DeArrow, SponsorBlock e Return YouTube Dislike, se attivi, ricevono l'ID di ogni video. Non è fatta da YouTube o Google."
 
-#: apps/rspipe/ui/app.slint:708
+#: apps/rspipe/ui/app.slint:820
 msgid "YouTube Terms of Service"
 msgstr "Termini di servizio di YouTube"
 
-#: apps/rspipe/ui/app.slint:709
+#: apps/rspipe/ui/app.slint:821
 msgid "Google Privacy Policy"
 msgstr "Norme sulla privacy di Google"
 
-#: apps/rspipe/ui/app.slint:710
+#: apps/rspipe/ui/app.slint:822
 msgid "YouTube API Services Terms"
 msgstr "Termini dei servizi API di YouTube"
 
-#: apps/rspipe/ui/app.slint:765
+#: apps/rspipe/ui/app.slint:918
 msgid "Open in the browser"
 msgstr "Apri nel browser"
 
-#: apps/rspipe/ui/app.slint:805
+#: apps/rspipe/ui/app.slint:989
+msgid "Playing on {}"
+msgstr "In riproduzione su {}"
+
+#: apps/rspipe/ui/app.slint:994
 msgid "Original title: {}"
 msgstr "Titolo originale: {}"
 
-#: apps/rspipe/ui/app.slint:815 apps/rspipe/ui/app.slint:873
+#: apps/rspipe/ui/app.slint:1004 apps/rspipe/ui/app.slint:1079
 msgid "Subscribed"
 msgstr "Iscritto"
 
-#: apps/rspipe/ui/app.slint:815 apps/rspipe/ui/app.slint:873
+#: apps/rspipe/ui/app.slint:1004 apps/rspipe/ui/app.slint:1079
 msgid "Subscribe"
 msgstr "Iscriviti"
 
-#: apps/rspipe/ui/app.slint:825 apps/rspipe/src/ui.rs:580 apps/rspipe/src/ui.rs:1144
+#: apps/rspipe/ui/app.slint:1014
+msgid "Queued"
+msgstr "In coda"
+
+#: apps/rspipe/ui/app.slint:1014
+msgid "Queue"
+msgstr "Accoda"
+
+#: apps/rspipe/ui/app.slint:1015 apps/rspipe/src/ui.rs:616 apps/rspipe/src/ui.rs:1208
 msgid "Watch later"
 msgstr "Guarda più tardi"
 
-#: apps/rspipe/ui/app.slint:828
+#: apps/rspipe/ui/app.slint:1018
 msgid "Downloaded"
 msgstr "Scaricato"
 
-#: apps/rspipe/ui/app.slint:828
+#: apps/rspipe/ui/app.slint:1018
 msgid "Download"
 msgstr "Scarica"
 
-#: apps/rspipe/ui/app.slint:848
+#: apps/rspipe/ui/app.slint:1024
+msgid "Cast"
+msgstr "Trasmetti"
+
+#: apps/rspipe/ui/app.slint:1029
+msgid "Up next"
+msgstr "A seguire"
+
+#: apps/rspipe/ui/app.slint:1045
 msgid "Less"
 msgstr "Meno"
 
-#: apps/rspipe/ui/app.slint:848 shell/src/ctl_settings.rs:835
+#: apps/rspipe/ui/app.slint:1045 shell/src/ctl_settings.rs:835
 msgid "More"
 msgstr "Altro"
 
-#: apps/rspipe/ui/app.slint:853
+#: apps/rspipe/ui/app.slint:1050 apps/rspipe/ui/app.slint:1053
 msgid "Comments"
 msgstr "Commenti"
 
-#: apps/rspipe/ui/app.slint:856
+#: apps/rspipe/ui/app.slint:1053
+msgid "Related"
+msgstr "Correlati"
+
+#: apps/rspipe/ui/app.slint:1058
 msgid "More comments"
 msgstr "Altri commenti"
 
-#: apps/rspipe/ui/app.slint:866
+#: apps/rspipe/ui/app.slint:1072
 msgid "Hide channel"
 msgstr "Nascondi canale"
 
-#: apps/rspipe/ui/app.slint:882 apps/novagram/src/tg.rs:1998
+#: apps/rspipe/ui/app.slint:1088 apps/novagram/src/tg.rs:1998
 msgid "Group"
 msgstr "Gruppo"
 
-#: apps/rspipe/ui/app.slint:884
+#: apps/rspipe/ui/app.slint:1090
 msgid "None"
 msgstr "Nessuno"
 
-#: apps/rspipe/ui/app.slint:888
+#: apps/rspipe/ui/app.slint:1094
 msgid "New group"
 msgstr "Nuovo gruppo"
 
-#: apps/rspipe/ui/app.slint:914
+#: apps/rspipe/ui/app.slint:1122
 msgid "No videos here yet"
 msgstr "Ancora nessun video qui"
 
-#: apps/rspipe/ui/app.slint:914
+#: apps/rspipe/ui/app.slint:1122
 msgid "On a video, tap Download"
 msgstr "In un video, tocca Scarica"
 
-#: apps/rspipe/ui/app.slint:914
+#: apps/rspipe/ui/app.slint:1122
 msgid "On a video, tap Save or Watch later"
 msgstr "Su un video, tocca Salva o Guarda più tardi"
 
-#: apps/rspipe/ui/app.slint:931
+#: apps/rspipe/ui/app.slint:1139
 msgid "Save to playlist"
 msgstr "Salva in una playlist"
 
-#: apps/rspipe/ui/app.slint:946
+#: apps/rspipe/ui/app.slint:1154
 msgid "New playlist"
 msgstr "Nuova playlist"
 
-#: apps/rspipe/ui/app.slint:949
+#: apps/rspipe/ui/app.slint:1157
 msgid "Create"
 msgstr "Crea"
 
-#: apps/rspipe/ui/app.slint:1024
+#: apps/rspipe/ui/app.slint:1167
+msgid "Player"
+msgstr "Lettore"
+
+#: apps/rspipe/ui/app.slint:1173
+msgid "Quality"
+msgstr "Qualità"
+
+#: apps/rspipe/ui/app.slint:1173
+msgid "Auto"
+msgstr "Automatica"
+
+#: apps/rspipe/ui/app.slint:1174
+msgid "Speed"
+msgstr "Velocità"
+
+#: apps/rspipe/ui/app.slint:1175
+msgid "Subtitles"
+msgstr "Sottotitoli"
+
+#: apps/rspipe/ui/app.slint:1176
+msgid "Audio"
+msgstr "Audio"
+
+#: apps/rspipe/ui/app.slint:1177
+msgid "Zoom"
+msgstr "Zoom"
+
+#: apps/rspipe/ui/app.slint:1177
+msgid "Fit"
+msgstr "Adatta"
+
+#: apps/rspipe/ui/app.slint:1177
+msgid "Fill"
+msgstr "Riempi"
+
+#: apps/rspipe/ui/app.slint:1178
+msgid "Sleep timer"
+msgstr "Timer di spegnimento"
+
+#: apps/rspipe/ui/app.slint:1178
+msgid "15 min"
+msgstr "15 min"
+
+#: apps/rspipe/ui/app.slint:1178
+msgid "30 min"
+msgstr "30 min"
+
+#: apps/rspipe/ui/app.slint:1178
+msgid "45 min"
+msgstr "45 min"
+
+#: apps/rspipe/ui/app.slint:1178
+msgid "60 min"
+msgstr "60 min"
+
+#: apps/rspipe/ui/app.slint:1178
+msgid "End of video"
+msgstr "Fine del video"
+
+#: apps/rspipe/ui/app.slint:1190
+msgid "Play on a TV"
+msgstr "Riproduci su una TV"
+
+#: apps/rspipe/ui/app.slint:1278
 msgid "Pick a video"
 msgstr "Scegli un video"
 
-#: apps/rspipe/ui/app.slint:1024
+#: apps/rspipe/ui/app.slint:1278
 msgid "It opens here, next to the list"
 msgstr "Si apre qui, accanto all'elenco"
 
@@ -3602,7 +3770,7 @@ msgstr "Niente di questo tipo qui vicino"
 msgid "Dropped pin"
 msgstr "Segnaposto"
 
-#: apps/novagram/src/tg.rs:328 apps/rspipe/src/ui.rs:709
+#: apps/novagram/src/tg.rs:328 apps/rspipe/src/ui.rs:759
 msgid "Yesterday"
 msgstr "Ieri"
 
@@ -3818,7 +3986,7 @@ msgstr "La connessione si è persa"
 msgid "The call engine stopped"
 msgstr "Il motore delle chiamate si è fermato"
 
-#: apps/novagram/src/tg.rs:1390 apps/rspipe/src/ui.rs:189
+#: apps/novagram/src/tg.rs:1390 apps/rspipe/src/ui.rs:198
 msgid "%1 subscribers"
 msgstr "%1 iscritti"
 
@@ -4022,163 +4190,195 @@ msgstr "Il microfono non ha registrato niente"
 msgid "Hold the microphone to record, let go to send"
 msgstr "Tieni premuto il microfono per registrare, lascia per inviare"
 
-#: apps/rspipe/src/ui.rs:135
+#: apps/rspipe/src/ui.rs:144
 msgid "just now"
 msgstr "adesso"
 
-#: apps/rspipe/src/ui.rs:136
+#: apps/rspipe/src/ui.rs:145
 msgid "1 minute ago"
 msgstr "1 minuto fa"
 
-#: apps/rspipe/src/ui.rs:136
+#: apps/rspipe/src/ui.rs:145
 msgid "%1 minutes ago"
 msgstr "%1 minuti fa"
 
-#: apps/rspipe/src/ui.rs:137
+#: apps/rspipe/src/ui.rs:146
 msgid "1 hour ago"
 msgstr "1 ora fa"
 
-#: apps/rspipe/src/ui.rs:137
+#: apps/rspipe/src/ui.rs:146
 msgid "%1 hours ago"
 msgstr "%1 ore fa"
 
-#: apps/rspipe/src/ui.rs:138
+#: apps/rspipe/src/ui.rs:147
 msgid "1 day ago"
 msgstr "1 giorno fa"
 
-#: apps/rspipe/src/ui.rs:138
+#: apps/rspipe/src/ui.rs:147
 msgid "%1 days ago"
 msgstr "%1 giorni fa"
 
-#: apps/rspipe/src/ui.rs:139
+#: apps/rspipe/src/ui.rs:148
 msgid "1 week ago"
 msgstr "1 settimana fa"
 
-#: apps/rspipe/src/ui.rs:139
+#: apps/rspipe/src/ui.rs:148
 msgid "%1 weeks ago"
 msgstr "%1 settimane fa"
 
-#: apps/rspipe/src/ui.rs:140
+#: apps/rspipe/src/ui.rs:149
 msgid "1 month ago"
 msgstr "1 mese fa"
 
-#: apps/rspipe/src/ui.rs:140
+#: apps/rspipe/src/ui.rs:149
 msgid "%1 months ago"
 msgstr "%1 mesi fa"
 
-#: apps/rspipe/src/ui.rs:141
+#: apps/rspipe/src/ui.rs:150
 msgid "1 year ago"
 msgstr "1 anno fa"
 
-#: apps/rspipe/src/ui.rs:141
+#: apps/rspipe/src/ui.rs:150
 msgid "%1 years ago"
 msgstr "%1 anni fa"
 
-#: apps/rspipe/src/ui.rs:180
+#: apps/rspipe/src/ui.rs:189
 msgid "1 view"
 msgstr "1 visualizzazione"
 
-#: apps/rspipe/src/ui.rs:181
+#: apps/rspipe/src/ui.rs:190
 msgid "%1 views"
 msgstr "%1 visualizzazioni"
 
-#: apps/rspipe/src/ui.rs:188
+#: apps/rspipe/src/ui.rs:197
 msgid "1 subscriber"
 msgstr "1 iscritto"
 
-#: apps/rspipe/src/ui.rs:194
+#: apps/rspipe/src/ui.rs:203
 msgid "1 video"
 msgstr "1 video"
 
-#: apps/rspipe/src/ui.rs:194
+#: apps/rspipe/src/ui.rs:203
 msgid "%1 videos"
 msgstr "%1 video"
 
-#: apps/rspipe/src/ui.rs:294
+#: apps/rspipe/src/ui.rs:303
 msgid "%1 dislikes (estimate)"
 msgstr "%1 Non mi piace (stima)"
 
-#: apps/rspipe/src/ui.rs:317
+#: apps/rspipe/src/ui.rs:326
 msgid "Live now"
 msgstr "In diretta ora"
 
-#: apps/rspipe/src/ui.rs:321
+#: apps/rspipe/src/ui.rs:330
 msgid "Video no longer available"
 msgstr "Video non più disponibile"
 
-#: apps/rspipe/src/ui.rs:390 apps/rspipe/src/ui.rs:646
+#: apps/rspipe/src/ui.rs:399 apps/rspipe/src/ui.rs:689
 msgid "1 like"
 msgstr "1 Mi piace"
 
-#: apps/rspipe/src/ui.rs:391 apps/rspipe/src/ui.rs:647
+#: apps/rspipe/src/ui.rs:400 apps/rspipe/src/ui.rs:690
 msgid "%1 likes"
 msgstr "%1 Mi piace"
 
-#: apps/rspipe/src/ui.rs:534
+#: apps/rspipe/src/ui.rs:568
 msgid "RSPipe may not use the network. Allow it in the system's Settings"
 msgstr "RSPipe non può usare la rete. Permettilo nelle Impostazioni del sistema"
 
-#: apps/rspipe/src/ui.rs:542
+#: apps/rspipe/src/ui.rs:576
 msgid "Type your YouTube API key in Settings to start"
 msgstr "Scrivi la tua chiave API di YouTube nelle Impostazioni per iniziare"
 
-#: apps/rspipe/src/ui.rs:543
+#: apps/rspipe/src/ui.rs:577
 msgid "YouTube refused the API key. Check it in Settings, and that YouTube Data API v3 is turned on for it"
 msgstr "YouTube ha rifiutato la chiave API. Controllala nelle Impostazioni, e verifica che YouTube Data API v3 sia attiva per lei"
 
-#: apps/rspipe/src/ui.rs:544
+#: apps/rspipe/src/ui.rs:578
 msgid "Today's YouTube allowance for this key is used up. It starts again tomorrow"
 msgstr "La quota di YouTube di oggi per questa chiave è finita. Riparte domani"
 
-#: apps/rspipe/src/ui.rs:545
+#: apps/rspipe/src/ui.rs:579
 msgid "Comments are turned off for this video"
 msgstr "I commenti sono disattivati per questo video"
 
-#: apps/rspipe/src/ui.rs:546
+#: apps/rspipe/src/ui.rs:580
 msgid "YouTube doesn't have this any more"
 msgstr "YouTube non ha più questo contenuto"
 
-#: apps/rspipe/src/ui.rs:547
+#: apps/rspipe/src/ui.rs:581
 msgid "No connection to YouTube. Check the internet and try again"
 msgstr "Nessuna connessione a YouTube. Controlla la connessione e riprova"
 
-#: apps/rspipe/src/ui.rs:548
+#: apps/rspipe/src/ui.rs:582
 msgid "YouTube answered: %1"
 msgstr "YouTube ha risposto: %1"
 
-#: apps/rspipe/src/ui.rs:582 apps/rspipe/src/ui.rs:1146 apps/rspipe/src/ui.rs:2190
+#: apps/rspipe/src/ui.rs:583
+msgid "The site answered: %1"
+msgstr "Il sito ha risposto: %1"
+
+#: apps/rspipe/src/ui.rs:584
+msgid "RSPipe shows comments only for YouTube videos"
+msgstr "RSPipe mostra i commenti solo per i video di YouTube"
+
+#: apps/rspipe/src/ui.rs:618 apps/rspipe/src/ui.rs:1210 apps/rspipe/src/ui.rs:2756
 msgid "Downloads"
 msgstr "Download"
 
-#: apps/rspipe/src/ui.rs:663
+#: apps/rspipe/src/ui.rs:713
 msgid "Your filters hide all the comments here"
 msgstr "I tuoi filtri nascondono tutti i commenti qui"
 
-#: apps/rspipe/src/ui.rs:712
+#: apps/rspipe/src/ui.rs:762
 msgid "Older"
 msgstr "Più vecchi"
 
-#: apps/rspipe/src/ui.rs:1052
+#: apps/rspipe/src/ui.rs:1116
 msgid "No comments yet"
 msgstr "Ancora nessun commento"
 
-#: apps/rspipe/src/ui.rs:1551
+#: apps/rspipe/src/ui.rs:1680
+msgid "%1 (original)"
+msgstr "%1 (originale)"
+
+#: apps/rspipe/src/ui.rs:1873
+msgid "Looking for TVs on this Wi-Fi…"
+msgstr "Cerco TV su questa rete Wi-Fi…"
+
+#: apps/rspipe/src/ui.rs:1880
+msgid "No TV found. It must be on, on the same Wi-Fi as the phone."
+msgstr "Nessuna TV trovata. Deve essere accesa e sulla stessa rete Wi-Fi del telefono."
+
+#: apps/rspipe/src/ui.rs:1897
+msgid "Sending to %1…"
+msgstr "Invio a %1…"
+
+#: apps/rspipe/src/ui.rs:1914
+msgid "The TV didn't take the video"
+msgstr "La TV non ha accettato il video"
+
+#: apps/rspipe/src/ui.rs:1992
+msgid "Downloading: %1"
+msgstr "Download in corso: %1"
+
+#: apps/rspipe/src/ui.rs:2031
 msgid "Downloaded: %1"
 msgstr "Scaricato: %1"
 
-#: apps/rspipe/src/ui.rs:1552
+#: apps/rspipe/src/ui.rs:2032
 msgid "The download didn't finish"
 msgstr "Il download non è finito"
 
-#: apps/rspipe/src/ui.rs:1583
+#: apps/rspipe/src/ui.rs:2071
 msgid "This video can't play here"
 msgstr "Questo video non si può riprodurre qui"
 
-#: apps/rspipe/src/ui.rs:1778
+#: apps/rspipe/src/ui.rs:2305
 msgid "That doesn't look like an API key: a key has only letters, digits, - and _"
 msgstr "Non sembra una chiave API: una chiave ha solo lettere, cifre, - e _"
 
-#: apps/rspipe/src/ui.rs:1798
+#: apps/rspipe/src/ui.rs:2325
 msgid "Type the two letters of a country, like US or IT"
 msgstr "Scrivi le due lettere di un paese, come US o IT"
 
@@ -4322,19 +4522,19 @@ msgstr "Cerco aggiornamenti"
 msgid "Updating with Cheip OS"
 msgstr "Si aggiorna con Cheip OS"
 
-#: shell/src/ctl_audio.rs:397
+#: shell/src/ctl_audio.rs:399
 msgid "No stations found. Check the connection"
 msgstr "Nessuna stazione trovata. Controlla la connessione"
 
-#: shell/src/ctl_audio.rs:462
+#: shell/src/ctl_audio.rs:464
 msgid "No podcasts found. Check the connection"
 msgstr "Nessun podcast trovato. Controlla la connessione"
 
-#: shell/src/ctl_audio.rs:507
+#: shell/src/ctl_audio.rs:509
 msgid "This podcast has no episodes to play"
 msgstr "Questo podcast non ha episodi da ascoltare"
 
-#: shell/src/ctl_audio.rs:137
+#: shell/src/ctl_audio.rs:139
 msgid "Can't play this. The sound system is not ready"
 msgstr "Non riesco a riprodurlo. L'audio non è pronto"
 
@@ -4394,7 +4594,7 @@ msgstr "Fino a 3 app: prima togline una"
 msgid "Detox on. To leave, hold the button at the bottom"
 msgstr "Detox attivo. Per uscire tieni premuto il pulsante in basso"
 
-#: shell/src/ctl_files.rs:663
+#: shell/src/ctl_files.rs:665
 msgid "That name can't be used"
 msgstr "Questo nome non si può usare"
 
@@ -4553,10 +4753,6 @@ msgstr "Livello Waydroid"
 #: shell/src/ctl_settings.rs:699
 msgid "Silences calls and alerts"
 msgstr "Silenzia chiamate e avvisi"
-
-#: shell/src/ctl_settings.rs:716
-msgid "Brightness"
-msgstr "Luminosità"
 
 #: shell/src/ctl_settings.rs:718 shell/src/ctl_settings.rs:718
 msgid "Apps turn with the phone, the home stays upright"
