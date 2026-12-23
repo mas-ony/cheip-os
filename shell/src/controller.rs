@@ -2883,8 +2883,9 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         if live {
             let s = ui.global::<Sys>();
             s.set_has_backlight(sys::has_backlight());
-            // the screen starts on: so do the lights of the hardware keys
-            sys::set_key_lights(true);
+            // the screen starts on, its light too (a shell restarted while the
+            // screen was off found it dark) and the hardware keys' lights
+            sys::set_screen(true);
             HAS_AUDIO.with(|a| a.set(sys::has_audio()));
             s.set_has_audio(sys::has_audio());
             // Design defaults (78%, Wi-Fi on) are for the demo: on the phone show nothing until read
