@@ -494,26 +494,37 @@ SELECT_JS = r"""
       var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
       s.modify("move", "backward", "word"); s.modify("extend", "forward", "word");
       var t = String(s); if (!t.trim()) { s.removeAllRanges(); return; }
-      base = [s.anchorNode, s.anchorOffset]; on = true; last = t;
+      base = [s.anchorNode, s.anchorOffset]; on = true; last = t; grab(true);
       post({ sel: t });
     }, 450);
   }, { passive: true });
+  // While a selection is being dragged the page stays still. Listening with
+  // the right to stop a touch only from the moment a word is held: with such
+  // a listener always there, every move of every finger waited for the page's
+  // own scripts before the page scrolled or zoomed
+  function hold(e) { if (e.cancelable) e.preventDefault(); }
+  function grab(v) {
+    var f = v ? "addEventListener" : "removeEventListener";
+    document[f]("touchmove", hold, { passive: false });
+    window[f]("wheel", hold, { passive: false });
+  }
   document.addEventListener("touchmove", function (e) {
     var p = e.touches[0];
     if (!on) {
-      if (Math.abs(p.clientX - sx) > 10 || Math.abs(p.clientY - sy) > 10) clearTimeout(timer);
+      if (e.touches.length > 1 || Math.abs(p.clientX - sx) > 10 || Math.abs(p.clientY - sy) > 10) clearTimeout(timer);
       return;
     }
-    e.preventDefault();
     var r = rangeAt(p.clientX, p.clientY); if (!r || !base) return;
     var s = window.getSelection();
     try { s.setBaseAndExtent(base[0], base[1], r.startContainer, r.startOffset); } catch (x) { return; }
     var t = String(s); if (t !== last) { last = t; post({ sel: t }); }
-  }, { passive: false });
-  document.addEventListener("touchend", function () {
-    clearTimeout(timer);
-    if (on) { on = false; post({ sel: String(window.getSelection()), done: 1 }); }
   }, { passive: true });
+  function end() {
+    clearTimeout(timer);
+    if (on) { on = false; grab(false); post({ sel: String(window.getSelection()), done: 1 }); }
+  }
+  document.addEventListener("touchend", end, { passive: true });
+  document.addEventListener("touchcancel", end, { passive: true });
   document.addEventListener("selectionchange", function () {
     if (on) return;
     var t = String(window.getSelection());
@@ -1233,6 +1244,14 @@ class App(Gtk.Application):
     def do_startup(self):
         Gtk.Application.do_startup(self)
         st = Gtk.Settings.get_default()
+        # Pages at 96 DPI, like every phone browser: with no font DPI set
+        # (-1 without a settings portal) WebKit zooms each page by the
+        # monitor's DPI / 96, and the compositor's 62x110 mm for 360x640
+        # points is 148 DPI. The first tab, made before the window was on
+        # the screen, stayed at 1x; every tab made later came out 1.54x
+        # (devicePixelRatio 3.08, 233 CSS px wide: 11/12). zoom_level hides
+        # this factor, so the 100% reset in on_load never saw it
+        st.set_property("gtk-xft-dpi", 96 * 1024)
         try:
             st.set_property("gtk-interface-color-scheme", Gtk.InterfaceColorScheme.DARK)
         except Exception:
