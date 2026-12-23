@@ -61,7 +61,8 @@ pub fn list() -> Vec<CamInfo> {
             .map(|c| c.rsplit(',').next().unwrap_or("").to_string())
             .unwrap_or_default();
         let max = max_size(&Path::new("/dev").join(&name)).unwrap_or((0, 0));
-        out.push(CamInfo { id, front: orient == 0, rotation: read_u32(&node.join("rotation")).unwrap_or(0) % 360, model, max });
+        // the device tree's rotation is counter-clockwise (V4L2_CID_CAMERA_SENSOR_ROTATION): as clockwise degrees
+        out.push(CamInfo { id, front: orient == 0, rotation: (360 - read_u32(&node.join("rotation")).unwrap_or(0) % 360) % 360, model, max });
     }
     let rank = |c: &CamInfo| (c.front, c.lens_label() != "1×", c.id.clone());
     out.sort_by_key(rank);
