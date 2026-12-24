@@ -1668,8 +1668,13 @@ pub fn audio_route() {
         helper(&["audio-route", bt.as_deref().unwrap_or("phone")]);
         #[cfg(feature = "native")]
         alsa_reread();
+        SOUND_ROUTE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }
 }
+
+/// Goes up when the sound output has changed: a player that was paused
+/// meanwhile opens its output again when it goes on (player.rs)
+pub static SOUND_ROUTE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 /// alsa-lib reads /etc/asound.conf once per program: the shell kept the
 /// output it had found at its start, headphones connected later stayed

@@ -109,6 +109,14 @@ pub struct Player {
     playing: bool,
     /// the speed: every seek keeps it
     rate: f64,
+    /// the sound route its output was opened on
+    route: u32,
+    /// the place to go back to, once the output is open again (poll)
+    back: std::cell::Cell<Option<gst::ClockTime>>,
+}
+
+fn route() -> u32 {
+    crate::system::SOUND_ROUTE.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// Media volume of the players, against the hardware level (the system
@@ -169,22 +177,17 @@ impl Player {
         }
         playbin.set_property("volume", gain());
         PLAYBINS.lock().unwrap_or_else(|e| e.into_inner()).push(playbin.downgrade());
-        Ok(Player { playbin, _sink: sink, playing: false, rate: 1.0 })
+        Ok(Player { playbin, _sink: sink, playing: false, rate: 1.0, route: route(), back: Default::default() })
     }
 
     pub fn load(&mut self, path: &Path) -> Result<(), String> {
-        let uri = media::file_uri(path).ok_or("percorso non valido")?;
-        let _ = self.playbin.set_state(gst::State::Null);
-        self.playbin.set_property("uri", &uri);
-        self.playbin.set_state(gst::State::Playing).map_err(|e| e.to_string())?;
-        self.playing = true;
-        self.rate = 1.0;
-        Ok(())
+        self.load_uri(&media::file_uri(path).ok_or("percorso non valido")?)
     }
 
     /// A stream or a podcast episode on the network (http, https)
     pub fn load_uri(&mut self, uri: &str) -> Result<(), String> {
-        let _ = self.playbin.set_state(gst::State::Null);
+        self.stop();
+        self.route = route();
         self.playbin.set_property("uri", uri);
         self.playbin.set_state(gst::State::Playing).map_err(|e| e.to_string())?;
         self.playing = true;
@@ -197,17 +200,32 @@ impl Player {
     }
 
     pub fn set_playing(&mut self, play: bool) {
-        let _ = self.playbin.set_state(if play { gst::State::Playing } else { gst::State::Paused });
+        if play && self.route != route() {
+            // Headphones came or went while it was paused, and a paused
+            // player keeps its output open. Opened again here, then poll()
+            // goes back to the place (live radio has no length: it starts)
+            let at = self.playbin.query_duration::<gst::ClockTime>().and(self.place());
+            self.stop();
+            self.route = route();
+            self.back.set(at);
+        }
         self.playing = play;
+        let go = play && self.back.get().is_none();
+        let _ = self.playbin.set_state(if go { gst::State::Playing } else { gst::State::Paused });
     }
 
     pub fn stop(&mut self) {
         let _ = self.playbin.set_state(gst::State::Null);
         self.playing = false;
+        self.back.set(None);
+    }
+
+    fn place(&self) -> Option<gst::ClockTime> {
+        self.back.get().or_else(|| self.playbin.query_position())
     }
 
     pub fn position(&self) -> u64 {
-        self.playbin.query_position::<gst::ClockTime>().map(|t| t.seconds()).unwrap_or(0)
+        self.place().map(|t| t.seconds()).unwrap_or(0)
     }
 
     pub fn duration(&self) -> u64 {
@@ -222,7 +240,7 @@ impl Player {
 
     /// The place to the millisecond (subtitles, SponsorBlock)
     pub fn seconds(&self) -> f64 {
-        self.playbin.query_position::<gst::ClockTime>().map_or(0.0, |t| t.nseconds() as f64 / 1e9)
+        self.place().map_or(0.0, |t| t.nseconds() as f64 / 1e9)
     }
 
     /// Faster or slower from where it is (a seek: GStreamer's way)
@@ -248,6 +266,13 @@ impl Player {
             match msg.view() {
                 gst::MessageView::Eos(_) => return Event::Eos,
                 gst::MessageView::Error(e) => return Event::Error(e.error().to_string()),
+                // the output is open again (set_playing)
+                gst::MessageView::AsyncDone(_) => {
+                    if let Some(t) = self.back.take() {
+                        let _ = self.playbin.seek(self.rate, gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE, gst::SeekType::Set, t, gst::SeekType::None, gst::ClockTime::NONE);
+                        let _ = self.playbin.set_state(if self.playing { gst::State::Playing } else { gst::State::Paused });
+                    }
+                }
                 _ => {}
             }
         }
@@ -258,6 +283,53 @@ impl Player {
 impl Drop for Player {
     fn drop(&mut self) {
         let _ = self.playbin.set_state(gst::State::Null);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    /// Headphones came while it was paused: play opens the output again and
+    /// goes on from the same place, and pause wins if it comes meanwhile
+    #[test]
+    fn paused_player_goes_on_from_its_place_on_a_new_route() {
+        if !media::gst_ready() {
+            return;
+        }
+        let f = std::env::temp_dir().join(format!("cheip-route-{}.wav", std::process::id()));
+        std::fs::write(&f, crate::feedback::wav(&[0; 80_000], 8_000)).unwrap();
+        let mut p = Player::new(64, |_, _, _| {}).unwrap();
+        // at the speed of a sound card
+        p.playbin.set_property("audio-sink", gst::ElementFactory::make("fakesink").property("sync", true).build().unwrap());
+        p.load(&f).unwrap();
+        let wait = |p: &Player, what: &str, done: &dyn Fn(&Player) -> bool| {
+            let t = Instant::now();
+            while !done(p) {
+                assert!(t.elapsed() < Duration::from_secs(10), "{what}: stuck at {}", p.seconds());
+                p.poll();
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        };
+        wait(&p, "start", &|p| p.seconds() > 1.0);
+        for play in [true, false] {
+            p.set_playing(false);
+            let at = p.seconds();
+            crate::system::SOUND_ROUTE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            p.set_playing(true);
+            assert!(p.back.get().is_some(), "opened again");
+            assert!((p.seconds() - at).abs() < 0.2, "the place stays meanwhile: {} {at}", p.seconds());
+            p.set_playing(play);
+            wait(&p, "open again", &|p| p.back.get().is_none());
+            let state = p.playbin.state(gst::ClockTime::from_seconds(10)).1;
+            assert_eq!(state, if play { gst::State::Playing } else { gst::State::Paused });
+            assert!((at - 0.2..at + 1.5).contains(&p.seconds()), "from {at} to {}", p.seconds());
+            if play {
+                wait(&p, "goes on", &|p| p.seconds() > at + 0.3);
+            }
+        }
+        let _ = std::fs::remove_file(&f);
     }
 }
 
