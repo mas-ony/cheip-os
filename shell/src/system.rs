@@ -1666,6 +1666,28 @@ pub fn audio_route() {
         && fs::read_to_string("/proc/asound/cards").is_ok_and(|c| c.contains("Lumia 735"));
     if have.as_deref() != Some(want.as_str()) || late_card {
         helper(&["audio-route", bt.as_deref().unwrap_or("phone")]);
+        #[cfg(feature = "native")]
+        alsa_reread();
+    }
+}
+
+/// alsa-lib reads /etc/asound.conf once per program: the shell kept the
+/// output it had found at its start, headphones connected later stayed
+/// silent. Forgotten here, the next sound that opens reads it again; one
+/// that is already playing stays where it is (#297)
+#[cfg(feature = "native")]
+fn alsa_reread() {
+    unsafe {
+        // GStreamer has not loaded it yet: nothing was read, nothing to forget
+        let lib = libc::dlopen(c"libasound.so.2".as_ptr(), libc::RTLD_NOW | libc::RTLD_NOLOAD);
+        if lib.is_null() {
+            return;
+        }
+        let forget = libc::dlsym(lib, c"snd_config_update_free_global".as_ptr());
+        if !forget.is_null() {
+            let forget: extern "C" fn() -> libc::c_int = std::mem::transmute(forget);
+            forget();
+        }
     }
 }
 
