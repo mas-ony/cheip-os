@@ -850,7 +850,9 @@ case "${1:-}" in
 				fi
 				;;
 			[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f])
-				printf '%s\n' "# Cheip OS: sound goes to Bluetooth $t" "defaults.bluealsa.device \"$t\"" 'defaults.bluealsa.profile "a2dp"' 'pcm.!default {' '	type plug' '	slave.pcm "bluealsa"' '}' 'ctl.!default {' '	type bluealsa' '}' > /etc/asound.conf.new
+				# channels 2: bluealsa follows the sound, so a mono one switched the
+				# headphones to mono, and some earbuds play that on one side only
+				printf '%s\n' "# Cheip OS: sound goes to Bluetooth $t" "defaults.bluealsa.device \"$t\"" 'defaults.bluealsa.profile "a2dp"' 'pcm.!default {' '	type plug' '	slave { pcm "bluealsa" channels 2 }' '}' 'ctl.!default {' '	type bluealsa' '}' > /etc/asound.conf.new
 				;;
 			*) echo "uso: audio-route phone|MAC" >&2; exit 2 ;;
 		esac
