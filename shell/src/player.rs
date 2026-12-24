@@ -170,6 +170,11 @@ impl Player {
                 .build(),
         );
         playbin.set_property("video-sink", &bin);
+        // The processor decodes: it copies every picture anyway (RGBA). The
+        // Pixel 3a XL's video chip gave 12 a second at 720p instead of 30, and
+        // none at all after a jump (its driver, venus)
+        // shortcut: no video chip here, until pictures reach the screen uncopied
+        playbin.set_property_from_str("flags", "soft-colorbalance+deinterlace+soft-volume+text+audio+video+force-sw-decoders");
         if let Ok(name) = std::env::var("CHEIP_AUDIO_SINK") {
             if let Ok(a) = gst::ElementFactory::make(&name).build() {
                 playbin.set_property("audio-sink", &a);
