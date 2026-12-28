@@ -113,6 +113,8 @@ pub struct Player {
     route: u32,
     /// the place to go back to, once the output is open again (poll)
     back: std::cell::Cell<Option<gst::ClockTime>>,
+    /// where it was last: it cannot say so while it jumps
+    last: std::cell::Cell<Option<gst::ClockTime>>,
 }
 
 fn route() -> u32 {
@@ -182,7 +184,7 @@ impl Player {
         }
         playbin.set_property("volume", gain());
         PLAYBINS.lock().unwrap_or_else(|e| e.into_inner()).push(playbin.downgrade());
-        Ok(Player { playbin, _sink: sink, playing: false, rate: 1.0, route: route(), back: Default::default() })
+        Ok(Player { playbin, _sink: sink, playing: false, rate: 1.0, route: route(), back: Default::default(), last: Default::default() })
     }
 
     pub fn load(&mut self, path: &Path) -> Result<(), String> {
@@ -223,10 +225,12 @@ impl Player {
         let _ = self.playbin.set_state(gst::State::Null);
         self.playing = false;
         self.back.set(None);
+        self.last.set(None);
     }
 
     fn place(&self) -> Option<gst::ClockTime> {
-        self.back.get().or_else(|| self.playbin.query_position())
+        self.last.set(self.back.get().or_else(|| self.playbin.query_position()).or(self.last.get()));
+        self.last.get()
     }
 
     pub fn position(&self) -> u64 {
@@ -241,6 +245,7 @@ impl Player {
         let d = self.playbin.query_duration::<gst::ClockTime>().unwrap_or(gst::ClockTime::ZERO);
         let t = gst::ClockTime::from_nseconds((d.nseconds() as f64 * f.clamp(0.0, 1.0) as f64) as u64);
         let _ = self.playbin.seek(self.rate, gst::SeekFlags::FLUSH | gst::SeekFlags::KEY_UNIT, gst::SeekType::Set, t, gst::SeekType::None, gst::ClockTime::NONE);
+        self.last.set(Some(t));
     }
 
     /// The place to the millisecond (subtitles, SponsorBlock)
@@ -333,6 +338,12 @@ mod tests {
             if play {
                 wait(&p, "goes on", &|p| p.seconds() > at + 0.3);
             }
+        }
+        // a jump: the place is the new one at once, never the start
+        p.seek_fraction(0.5);
+        for _ in 0..30 {
+            assert!((4.9..6.5).contains(&p.seconds()), "{}", p.seconds());
+            std::thread::sleep(Duration::from_millis(10));
         }
         let _ = std::fs::remove_file(&f);
     }
