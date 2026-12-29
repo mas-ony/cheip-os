@@ -818,14 +818,20 @@ class Engine(Gtk.ApplicationWindow):
                 self.yt_list(v, uri, urllib.parse.unquote_plus(h.group(1) or ""))
                 return True
         m = YT_RE.match(uri)
+        if m and "cheip-full" in uri and getattr(v, "yt_tap", False):
+            # the video just tapped plays at once, with its sound
+            decision.use_with_policies(WebKit.WebsitePolicies(autoplay=WebKit.AutoplayPolicy.ALLOW))
+            return True
         if not m or "cheip-full" in uri or getattr(v, "yt_vid", None) == m.group(1):
             return False
+        v.yt_tap = decision.get_navigation_action().is_user_gesture()
         decision.ignore()
         self.yt_play(v, m.group(1))
         return True
 
     def yt_list(self, v, uri, q):
         v.get_settings().set_user_agent(UA_YT)
+        v.yt_own = False
         v.yt_list = uri
         v.yt_vid = None
         v.load_html(YT_LIST.format(q=html.escape(q, quote=True), items='<div style="padding:30px;text-align:center;color:#aaa">Loading…</div>' if q else ""), uri)
@@ -859,6 +865,10 @@ class Engine(Gtk.ApplicationWindow):
         if not m:
             v.yt_vid = None
             return
+        if getattr(v, "yt_own", False):
+            # the next video plays on in YouTube's own page
+            v.yt_vid = m.group(1)
+            return
         if "cheip-full" not in uri and getattr(v, "yt_vid", None) != m.group(1):
             v.stop_loading()
             self.yt_play(v, m.group(1))
@@ -868,6 +878,12 @@ class Engine(Gtk.ApplicationWindow):
         v.yt_vid = vid
         v.yt_list = None
         page = "https://www.youtube.com/watch?v=" + vid
+        # The light page is for phones with little memory: YouTube refuses its
+        # file for most videos and ends the others after 4 MB (12/2026)
+        if not LOW_MEMORY:
+            v.yt_own = True
+            v.load_uri("https://m.youtube.com/watch?v=" + vid + "#cheip-full")
+            return
         v.load_html(YT_WAIT, page)
         started = time.time()
 
@@ -936,6 +952,7 @@ class Engine(Gtk.ApplicationWindow):
             view.set_zoom_level(1.0)
         if event == WebKit.LoadEvent.COMMITTED and not YT_SITE_RE.match(view.get_uri() or ""):
             view.get_settings().set_user_agent(UA_DESK if DESK else UA)
+            view.yt_own = False
         # a page shown with the GPU: the GPU start worked
         if GPU and event == WebKit.LoadEvent.FINISHED:
             gpu_ok()
@@ -945,7 +962,7 @@ class Engine(Gtk.ApplicationWindow):
         if t.view is None:
             t.view = self.make_view()
             self.stack.add_child(t.view)
-            t.view.load_uri(t.url)
+            t.view.load_uri(t.url.replace("#cheip-full", ""))
         # keep only the most recent pages alive
         alive = [k for k, x in enumerate(self.tabs) if x.view is not None and k != i]
         while len(alive) >= LIVE_TABS:
