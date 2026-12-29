@@ -484,7 +484,7 @@ DESK = os.environ.get("CHEIP_WEB_DESK") == "1"
 # https://bugs.webkit.org/show_bug.cgi?id=289194
 # Written out, because the engine only calls itself a phone where
 # /etc/machine-info says CHASSIS="handset"
-UA_YT = UA_DESK if DESK else (
+UA_YT = (
     "Mozilla/5.0 (Linux; like Android 4.4) AppleWebKit/605.1.15 "
     "(KHTML, like Gecko) Version/60.5 Mobile Safari/605.1.15"
 )
@@ -836,8 +836,12 @@ class Engine(Gtk.ApplicationWindow):
         self.yt_play(v, m.group(1))
         return True
 
+    def name_for(self, v, uri):
+        # before the page loads: the first request already carries the name
+        v.get_settings().set_user_agent(UA_DESK if DESK else UA_YT if YT_SITE_RE.match(uri) else UA)
+
     def yt_list(self, v, uri, q):
-        v.get_settings().set_user_agent(UA_YT)
+        self.name_for(v, uri)
         v.yt_own = False
         v.yt_list = uri
         v.yt_vid = None
@@ -877,14 +881,16 @@ class Engine(Gtk.ApplicationWindow):
             v.yt_vid = m.group(1)
             return
         if "cheip-full" not in uri and getattr(v, "yt_vid", None) != m.group(1):
+            # after another video it plays on, else it waits for a tap
+            v.yt_tap = bool(getattr(v, "yt_vid", None))
             v.stop_loading()
             self.yt_play(v, m.group(1))
 
     def yt_play(self, v, vid):
-        v.get_settings().set_user_agent(UA_YT)
         v.yt_vid = vid
         v.yt_list = None
         page = "https://www.youtube.com/watch?v=" + vid
+        self.name_for(v, page)
         # The light page is for phones with little memory: YouTube refuses its
         # file for most videos and ends the others after 4 MB (12/2026)
         if not LOW_MEMORY:
@@ -958,7 +964,7 @@ class Engine(Gtk.ApplicationWindow):
         if event == WebKit.LoadEvent.COMMITTED and abs(view.get_zoom_level() - 1.0) > 0.01:
             view.set_zoom_level(1.0)
         if event == WebKit.LoadEvent.COMMITTED and not YT_SITE_RE.match(view.get_uri() or ""):
-            view.get_settings().set_user_agent(UA_DESK if DESK else UA)
+            self.name_for(view, view.get_uri() or "")
             view.yt_own = False
         # a page shown with the GPU: the GPU start worked
         if GPU and event == WebKit.LoadEvent.FINISHED:
@@ -969,6 +975,7 @@ class Engine(Gtk.ApplicationWindow):
         if t.view is None:
             t.view = self.make_view()
             self.stack.add_child(t.view)
+            # YouTube's own page from last time goes through yt_play, for its name
             t.view.load_uri(t.url.replace("#cheip-full", ""))
         # keep only the most recent pages alive
         alive = [k for k, x in enumerate(self.tabs) if x.view is not None and k != i]
@@ -1217,13 +1224,17 @@ class Engine(Gtk.ApplicationWindow):
             return
         v = self.view()
         if "go" in m:
-            v.load_uri(to_url(m["go"], self.lite))
+            url = to_url(m["go"], self.lite)
+            self.name_for(v, url)
+            v.load_uri(url)
             v.grab_focus()
         elif "back" in m:
             if v.can_go_back():
+                self.name_for(v, v.get_back_forward_list().get_back_item().get_uri())
                 v.go_back()
         elif "forward" in m:
             if v.can_go_forward():
+                self.name_for(v, v.get_back_forward_list().get_forward_item().get_uri())
                 v.go_forward()
         elif "copy" in m:
             v.execute_editing_command(WebKit.EDITING_COMMAND_COPY)
