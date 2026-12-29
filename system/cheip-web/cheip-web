@@ -118,8 +118,12 @@ except (ImportError, ValueError) as e:
 # YouTube videos play without YouTube's page: its scripts kept one core busy
 # for two minutes before a video started (05/12). yt-dlp finds the video's own
 # file (360p H.264 + AAC, one stream) and a plain <video> plays it through
-# GStreamer. "#cheip-full" at the end of the address opens YouTube's own page
+# GStreamer. "#cheip-full" at the end of the address opens YouTube's own page,
+# with "m." in the link: from www to www only the part after "#" changed, and
+# the first tap opened nothing. It opens by itself when YouTube refuses the file
+# (403 for 4 of 5 videos, 12/2026)
 YT_RE = re.compile(r"^https?://(?:www\.|m\.)?(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/)|youtu\.be/)([A-Za-z0-9_-]{11})")
+YT_SITE_RE = re.compile(r"^https?://(?:[^/]*\.)?youtube\.com/")
 YT_FORMAT = "18/best[height<=480][vcodec^=avc1][acodec!=none]/best[height<=480][acodec!=none][vcodec!=none]/best"
 YT_WAIT = """<!doctype html><meta name=viewport content="width=device-width">
 <body style="margin:0;background:#000;color:#fff;font:16px sans-serif;display:grid;place-items:center;height:100vh">
@@ -133,9 +137,9 @@ YT_FAIL = """<!doctype html><meta name=viewport content="width=device-width">
 YT_PAGE = """<!doctype html><meta name=viewport content="width=device-width">
 <title>{title}</title>
 <body style="margin:0;background:#000;color:#eee;font:15px sans-serif">
-<video src="{src}" controls autoplay playsinline style="width:100%;max-height:70vh;background:#000;display:block"></video>
+<video src="{src}" onerror="this.currentTime||location.replace('https://m.youtube.com/watch?v={vid}#cheip-full')" controls autoplay playsinline style="width:100%;max-height:70vh;background:#000;display:block"></video>
 <div style="padding:14px 16px"><div style="font-size:18px;font-weight:600;line-height:1.3">{title}</div>
-<a href="https://www.youtube.com/watch?v={vid}#cheip-full" style="color:#9fe0cf;display:inline-block;margin-top:14px">Open YouTube's page</a></div>"""
+<a href="https://m.youtube.com/watch?v={vid}#cheip-full" style="color:#9fe0cf;display:inline-block;margin-top:14px">Open YouTube's page</a></div>"""
 
 # YouTube's home and search: our own light page (search box and results from
 # YouTube's own data API) instead of its app of scripts
@@ -473,6 +477,10 @@ UA_DESK = (
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 DESK = os.environ.get("CHEIP_WEB_DESK") == "1"
+# On YouTube a phone goes by the engine's real name: to "Chrome on Android" its
+# server sent no more pictures after a jump in the video, then the page said "An
+# error occurred", and every video started without sound (12/2026)
+UA_YT = UA_DESK if DESK else None
 DATA = os.path.join(GLib.get_user_data_dir(), "cheip-web")
 CACHE = os.path.join(GLib.get_user_cache_dir(), "cheip-web")
 SELECT_JS = r"""
@@ -817,6 +825,7 @@ class Engine(Gtk.ApplicationWindow):
         return True
 
     def yt_list(self, v, uri, q):
+        v.get_settings().set_user_agent(UA_YT)
         v.yt_list = uri
         v.yt_vid = None
         v.load_html(YT_LIST.format(q=html.escape(q, quote=True), items='<div style="padding:30px;text-align:center;color:#aaa">Loading…</div>' if q else ""), uri)
@@ -855,6 +864,7 @@ class Engine(Gtk.ApplicationWindow):
             self.yt_play(v, m.group(1))
 
     def yt_play(self, v, vid):
+        v.get_settings().set_user_agent(UA_YT)
         v.yt_vid = vid
         v.yt_list = None
         page = "https://www.youtube.com/watch?v=" + vid
@@ -924,6 +934,8 @@ class Engine(Gtk.ApplicationWindow):
         # page scale, not this, so it is not undone
         if event == WebKit.LoadEvent.COMMITTED and abs(view.get_zoom_level() - 1.0) > 0.01:
             view.set_zoom_level(1.0)
+        if event == WebKit.LoadEvent.COMMITTED and not YT_SITE_RE.match(view.get_uri() or ""):
+            view.get_settings().set_user_agent(UA_DESK if DESK else UA)
         # a page shown with the GPU: the GPU start worked
         if GPU and event == WebKit.LoadEvent.FINISHED:
             gpu_ok()
