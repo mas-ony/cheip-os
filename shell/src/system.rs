@@ -17,8 +17,8 @@ fn class_dirs(class: &str) -> Vec<PathBuf> {
     v
 }
 
-/// (percentuale, in carica)
-pub fn battery() -> Option<(i32, bool)> {
+/// (percentuale, in carica) from the phone's own fuel gauge, if it has one
+pub fn battery_gauge() -> Option<(i32, bool)> {
     for d in class_dirs("power_supply") {
         if read_trim(d.join("type")).as_deref() == Some("Battery") {
             // smbb-bif on the Lumia is a Battery without capacity: fall through
@@ -27,6 +27,14 @@ pub fn battery() -> Option<(i32, bool)> {
                 return Some((cap, charging));
             }
         }
+    }
+    None
+}
+
+/// (percentuale, in carica)
+pub fn battery() -> Option<(i32, bool)> {
+    if let Some(b) = battery_gauge() {
+        return Some(b);
     }
     // No fuel gauge (Lumia: pm8226 has no BMS driver): estimate from the
     // battery voltage read by the PMIC ADC, with Nokia's own table

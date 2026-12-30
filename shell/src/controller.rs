@@ -1290,7 +1290,9 @@ fn read_hw(last_ticks: &mut Option<u64>, secs: f32, waydroid_tick: bool, prev: &
     let android = android.unwrap_or((false, "Checking".into()));
     let mem_android = if android.0 { sys::android_memory().min(used) } else { 0 };
     Hw {
-        battery: smooth_battery(sys::battery()),
+        // a gauge's number as it is: started without the cable, the Pixel 3a XL
+        // says "Charging", and the smoothing then held 99% down to an empty battery
+        battery: sys::battery_gauge().or_else(|| smooth_battery(sys::battery())),
         has_wifi: sys::has_wifi(),
         wifi_connected: sys::wifi_connected(),
         wifi_level: if sys::wifi_connected() { sys::wifi_level() } else { 0 },
