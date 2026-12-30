@@ -96,9 +96,9 @@ mod video {
 
     pub fn open(ui: &Win, url: &str) -> bool {
         close();
-        // FORK ONLY: the phone's sound and video chip serve one player at a
-        // time, and a paused one keeps them: the others stop, by their own
-        // Stop (Music and Radio), stop (Files) and close (a Novagram video)
+        // FORK ONLY: the phone's sound card serves one player at a time: the
+        // others stop, by their own Stop (Music and Radio), stop (Files) and
+        // close (a Novagram video)
         let a = ui.global::<crate::Audio>();
         if a.get_active() {
             a.invoke_stop();

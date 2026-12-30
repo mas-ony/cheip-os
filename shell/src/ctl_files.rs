@@ -498,7 +498,7 @@ fn stop_player(ui: &AppWindow, st: &mut State) {
 
 /// Open and start playback of a specific video file in the Files viewer
 pub fn open_video(ui: &AppWindow, st: &mut State, path: &Path) {
-    // FORK ONLY: RSPipe's video holds the phone's sound even paused
+    // FORK ONLY: one player at a time has the phone's sound
     crate::ctl_rspipe::release(ui);
     if !ensure_player(ui, st) {
         return;
