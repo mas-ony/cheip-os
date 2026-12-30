@@ -67,6 +67,8 @@ jobs:
           path: store-cache
           key: store-catalog-${{ github.run_id }}
       - name: Demo web (WebAssembly)
+        # without it the site goes out all the same: the updates are in it
+        continue-on-error: true
         run: |
           rustup target add wasm32-unknown-unknown
           cargo install wasm-bindgen-cli --version 0.2.130 --locked

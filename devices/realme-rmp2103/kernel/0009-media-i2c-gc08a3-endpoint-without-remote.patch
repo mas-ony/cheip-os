@@ -1,0 +1,29 @@
+media: i2c: gc08a3: allow endpoint without an available remote
+
+What: pass FWNODE_GRAPH_DEVICE_DISABLED when looking up the local endpoint.
+Why: fwnode_graph_get_endpoint_by_id ignores endpoints whose remote is not
+available, and the MT6768 seninf (CSI receiver) driver is not ported yet,
+so gc08a3_parse_fwnode failed with -EINVAL ("endpoint node not found") and
+the sensor never probed (E119). The local endpoint can still be parsed
+without a remote.
+
+diff --git a/drivers/media/i2c/gc08a3.c b/drivers/media/i2c/gc08a3.c
+index 9275ced8d..0acdaf5c0 100644
+--- a/drivers/media/i2c/gc08a3.c
++++ b/drivers/media/i2c/gc08a3.c
+@@ -1030,9 +1030,14 @@ static int gc08a3_parse_fwnode(struct gc08a3 *gc08a3)
+ 	int ret;
+ 	struct device *dev = gc08a3->dev;
+ 
++	/*
++	 * Do not wait for the remote endpoint to be available: on this
++	 * platform the CSI receiver (seninf) driver is still being ported.
++	 */
+ 	endpoint =
+ 		fwnode_graph_get_endpoint_by_id(dev_fwnode(dev), 0, 0,
+-						FWNODE_GRAPH_ENDPOINT_NEXT);
++						FWNODE_GRAPH_ENDPOINT_NEXT |
++						FWNODE_GRAPH_DEVICE_DISABLED);
+ 	if (!endpoint) {
+ 		dev_err(dev, "endpoint node not found\n");
+ 		return -EINVAL;

@@ -1,0 +1,40 @@
+i2c: mediatek: add optional channel offset for MT6768 i2c2/i2c3/i2c4
+
+What: read mediatek,ch-offset from DT in mtk_i2c_probe and add it to
+i2c->base.
+Why: on MT6768 the i2c2, i2c3 and i2c4 controllers have one register
+window per master. The AP channel is at +0x100; the base window belongs
+to the arbiter/CCU (stock dtbo: ch_offset_default = 0x100,
+ch_offset_ccu = 0x200). Without the offset every register write except
+SLAVE_ADDR/INTR_MASK is ignored and transfers time out with -ETIMEDOUT
+(E119). With it hi846 probes on i2c2 and gc08a3 on i2c4.
+
+diff --git a/drivers/i2c/busses/i2c-mt65xx.c b/drivers/i2c/busses/i2c-mt65xx.c
+index 992e2f378..d0367208b 100644
+--- a/drivers/i2c/busses/i2c-mt65xx.c
++++ b/drivers/i2c/busses/i2c-mt65xx.c
+@@ -1402,6 +1402,7 @@ static int mtk_i2c_probe(struct platform_device *pdev)
+ 	int ret = 0;
+ 	struct mtk_i2c *i2c;
+ 	int i, irq, speed_clk;
++	u32 ch_offset;
+ 
+ 	i2c = devm_kzalloc_obj(&pdev->dev, *i2c);
+ 	if (!i2c)
+@@ -1411,6 +1412,16 @@ static int mtk_i2c_probe(struct platform_device *pdev)
+ 	if (IS_ERR(i2c->base))
+ 		return PTR_ERR(i2c->base);
+ 
++	/*
++	 * Some MediaTek I2C controllers (MT6768 i2c2/i2c3/i2c4) expose one
++	 * register window per master: the AP's channel lives at +0x100 while
++	 * the base window belongs to the arbiter/CCU. Use that offset when
++	 * the DT asks for it.
++	 */
++	if (!of_property_read_u32(pdev->dev.of_node, "mediatek,ch-offset",
++				  &ch_offset))
++		i2c->base += ch_offset;
++
+ 	i2c->pdmabase = devm_platform_get_and_ioremap_resource(pdev, 1, NULL);
+ 	if (IS_ERR(i2c->pdmabase))
+ 		return PTR_ERR(i2c->pdmabase);

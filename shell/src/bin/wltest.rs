@@ -97,6 +97,7 @@ fn main() {
             }
             ToUi::Closed { id } => eprintln!("closed {id}"),
             ToUi::Keyboard(on) => eprintln!("keyboard {on}"),
+            ToUi::Full(on) => eprintln!("full screen {on}"),
             ToUi::Scene { id, layers } => {
                 frames += 1;
                 for l in &layers {
@@ -114,9 +115,9 @@ fn main() {
                             }
                             format!("shm {w}x{hh} bgra {bgra} damage {damage:?}")
                         }
-                        cheip_shell::wl::LayerContent::Dma { token, .. } => {
+                        cheip_shell::wl::LayerContent::Dma { token, w, h: hh, .. } => {
                             h.tx.send(ToWl::Release(*token)).ok();
-                            "dma".into()
+                            format!("dma {w}x{hh}")
                         }
                     };
                     eprintln!("scene {frames} win {id}: layer {} at {},{} {}x{} {kind}", l.key, l.x, l.y, l.w, l.h);

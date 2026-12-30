@@ -11,6 +11,7 @@
 import html
 import json
 import os
+import queue
 import re
 import socket
 import sys
@@ -26,8 +27,9 @@ os.environ.setdefault("NO_AT_BRIDGE", "1")
 os.environ.setdefault("GTK_IM_MODULE", "wayland")
 DATA_HOME = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
 GPU_FILE = os.path.join(DATA_HOME, "cheip-web", "gpu")
-# set while a GPU start has not shown a page yet: still there at the next
-# start means the GPU run died, and the browser goes back to the CPU
+# one letter for each GPU start that has not shown a page yet. One alone can be
+# the browser closed, or the phone switched off, while the page was loading. Two
+# in a row mean that the GPU run dies, and the browser goes back to the CPU
 GPU_TRYING = os.path.join(DATA_HOME, "cheip-web", "gpu-trying")
 # The GPU path is on by default since 0.6.26: tried on the Lumia 735 with
 # 128 to 192 MB of graphics memory, scrolling was smoother than on the CPU.
@@ -40,10 +42,10 @@ def gpu_wanted():
     # the shell) and the GPU must be up (render node from cheip-gpu)
     if os.environ.get("CHEIP_WL_GPU") != "1" or not os.path.exists("/dev/dri/renderD128"):
         return False
-    if os.path.exists(GPU_TRYING):
-        # the last GPU start never showed a page: back to the CPU for good
-        # (the option is off again in the settings)
-        print("cheip-web: the last GPU start failed, drawing on the CPU", file=sys.stderr)
+    if os.path.exists(GPU_TRYING) and os.path.getsize(GPU_TRYING) > 1:
+        # the last two GPU starts never showed a page: back to the CPU for
+        # good (the option is off again in the settings)
+        print("cheip-web: the last two GPU starts failed, drawing on the CPU", file=sys.stderr)
         try:
             os.unlink(GPU_TRYING)
             with open(GPU_FILE, "w") as f:
@@ -72,7 +74,8 @@ if GPU:
     os.environ.setdefault("WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1")
     try:
         os.makedirs(os.path.dirname(GPU_TRYING), exist_ok=True)
-        open(GPU_TRYING, "w").close()
+        with open(GPU_TRYING, "a") as f:
+            f.write("x")
     except OSError:
         pass
 else:
@@ -87,6 +90,25 @@ os.environ.setdefault("WEBKIT_SKIA_CPU_PAINTING_THREADS", "3")
 # Its helper program cannot run inside WebKit's sandbox ("External plugin
 # loader failed"), so no decoder was found and videos never opened (05/12)
 os.environ.setdefault("GST_REGISTRY_FORK", "no")
+
+
+# Files are written and removed on a thread of their own, in order. On a slow
+# microSD one small write can take many seconds, and whatever else touches the
+# same folder waits with it: on the main thread the page stood still, up to 16
+# seconds on a Lumia 636, right after it had loaded
+DISK = queue.SimpleQueue()
+
+
+def disk_worker():
+    while True:
+        job = DISK.get()
+        try:
+            job()
+        except OSError as e:
+            print("cheip-web: disk", e, file=sys.stderr)
+
+
+threading.Thread(target=disk_worker, daemon=True).start()
 
 
 def mem_total_mb():
@@ -668,6 +690,8 @@ class Engine(Gtk.ApplicationWindow):
         self.set_child(self.stack)
         self.tabs = []
         self.cur = 0
+        self.tabs_now = ""
+        self.tabs_done = ""
         self.load_filter()
         # the tabs of last time, then the link that opened us (if any)
         try:
@@ -1151,13 +1175,20 @@ class Engine(Gtk.ApplicationWindow):
         self.send({"state": st})
         # remember the tabs (not while a page is still loading: fewer writes)
         if not st["loading"]:
-            try:
-                os.makedirs(DATA, exist_ok=True)
-                with open(TABS_FILE + ".tmp", "w") as f:
-                    json.dump({"tabs": st["tabs"], "cur": st["cur"]}, f)
-                os.replace(TABS_FILE + ".tmp", TABS_FILE)
-            except OSError:
-                pass
+            now = json.dumps({"tabs": st["tabs"], "cur": st["cur"]})
+            if now != self.tabs_now:
+                self.tabs_now = now
+                DISK.put(self.save_tabs)
+
+    def save_tabs(self):
+        now = self.tabs_now
+        if now == self.tabs_done:
+            return
+        os.makedirs(DATA, exist_ok=True)
+        with open(TABS_FILE + ".tmp", "w") as f:
+            f.write(now)
+        os.replace(TABS_FILE + ".tmp", TABS_FILE)
+        self.tabs_done = now
 
     def send(self, obj):
         line = (json.dumps(obj) + "\n").encode()
@@ -1275,11 +1306,14 @@ class Engine(Gtk.ApplicationWindow):
         self.changed()
 
 
+GPU_SEEN = False
+
+
 def gpu_ok(*_):
-    try:
-        os.unlink(GPU_TRYING)
-    except OSError:
-        pass
+    global GPU_SEEN
+    if not GPU_SEEN:
+        GPU_SEEN = True
+        DISK.put(lambda: os.path.exists(GPU_TRYING) and os.unlink(GPU_TRYING))
     return False
 
 
