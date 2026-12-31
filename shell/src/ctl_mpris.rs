@@ -66,6 +66,12 @@ impl Players {
             .filter(|(p, turn)| own.is_none_or(|on| (p.playing, *turn) > (on, self.own)))
             .map(|(p, _)| p)
     }
+
+    /// The players of some apps. One in a pause too: it may still have the sound card, which on
+    /// many a phone is for one app at a time
+    fn of(&self, which: impl Fn(&str) -> bool) -> Vec<Player> {
+        self.all.iter().filter(|(p, _)| which(&p.app) && !self.paused.contains(&p.app)).map(|(p, _)| p.clone()).collect()
+    }
 }
 
 /// Listen for players, for as long as the shell runs
@@ -103,11 +109,20 @@ pub(crate) fn app_of(pid: u32) -> Option<String> {
 }
 
 fn heard(ui: &AppWindow, news: News) {
+    let app = if let News::Player(p) = &news { p.app.clone() } else { String::new() };
     // one thing plays at a time, like the other way round in own_started
     if PLAYERS.with(|l| l.borrow_mut().hear(news)) {
         ctl_audio::pause(ui);
+        quiet(|a| a != app);
     }
     refresh(ui);
+}
+
+/// Pause the players of some apps. False: there are none
+pub fn quiet(which: impl Fn(&str) -> bool) -> bool {
+    let all = PLAYERS.with(|l| l.borrow().of(which));
+    all.iter().for_each(|p| tell(p.clone(), Order::Pause));
+    !all.is_empty()
 }
 
 /// Put on the card what belongs there
@@ -224,16 +239,13 @@ fn tell(p: Player, order: Order) {
 
 /// The shell's own player started: the card is its, and an app that played is paused
 pub fn own_started() {
-    let playing: Vec<Player> = PLAYERS.with(|l| {
+    PLAYERS.with(|l| {
         let l = &mut *l.borrow_mut();
         l.turn += 1;
         l.own = l.turn;
         l.shown = None;
-        l.all.iter().filter(|(p, _)| p.playing && !l.paused.contains(&p.app)).map(|(p, _)| p.clone()).collect()
     });
-    for p in playing {
-        tell(p, Order::Pause);
-    }
+    quiet(|_| true);
 }
 
 /// The shell paused an app, or let it run again. Called from anywhere
@@ -406,6 +418,7 @@ mod tests {
         assert!(!l.hear(News::Player(song("a", true))), "it went on");
         assert!(l.hear(News::Player(song("b", true))));
         assert_eq!(on(&l, None).as_deref(), Some("linux.b"), "two play: the last to start");
+        assert_eq!(l.of(|a| a != "linux.b").iter().map(|p| p.app.as_str()).collect::<Vec<_>>(), ["linux.a"], "and the first has to stop");
         l.hear(News::Player(song("b", false)));
         assert_eq!(on(&l, None).as_deref(), Some("linux.a"), "one plays");
         l.hear(News::Player(song("a", false)));

@@ -1446,10 +1446,24 @@ fn pause_in_background(app: String) {
     if on_screen(&app) || crate::controller::standby_kept().contains(&app) {
         return;
     }
-    pause_app(&app, true);
+    // a player puts the sound card down first: stopped with it in its hands, it would keep
+    // every other app silent
+    let player = crate::ctl_mpris::quiet(|a| a == app);
+    if !player {
+        pause_app(&app, true);
+    }
     // three minutes in the background: closed, its memory back
     let gen = BG_GEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
     std::thread::spawn(move || {
+        if player {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            let app = app.clone();
+            let _ = slint::invoke_from_event_loop(move || {
+                if !on_screen(&app) {
+                    pause_app(&app, true);
+                }
+            });
+        }
         std::thread::sleep(std::time::Duration::from_secs(180));
         let _ = slint::invoke_from_event_loop(move || {
             if !on_screen(&app) && BG_GEN.load(std::sync::atomic::Ordering::Relaxed) == gen {
