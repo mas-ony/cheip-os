@@ -1035,6 +1035,35 @@ mod ended_tests {
         other.wait().unwrap();
         std::fs::remove_file(plugin).unwrap();
     }
+
+    #[test]
+    fn an_app_closed_in_the_dark_is_not_left_on_the_screen() {
+        use slint::platform::{software_renderer::MinimalSoftwareWindow, Platform, PlatformError, WindowAdapter};
+        use slint::ComponentHandle;
+        struct NoScreen;
+        impl Platform for NoScreen {
+            fn create_window_adapter(&self) -> Result<std::rc::Rc<dyn WindowAdapter>, PlatformError> {
+                Ok(MinimalSoftwareWindow::new(Default::default()))
+            }
+        }
+        slint::platform::set_platform(Box::new(NoScreen)).unwrap();
+        let ui = crate::AppWindow::new().unwrap();
+        let g = ui.global::<crate::Shell>();
+        g.set_app_id("linux.dark".into());
+        g.set_wl_app(true);
+        g.set_wl_has_frame(true);
+        g.set_app_open(true);
+        let mut app = std::process::Command::new("sleep").arg("60").process_group(0).spawn().unwrap();
+        super::PIDS.lock().unwrap().push(("linux.dark".into(), app.id()));
+        super::screen(&ui, false);
+        super::screen(&ui, true);
+        assert!(g.get_app_open(), "it runs, its window may still come");
+        super::screen(&ui, false);
+        super::kill_app("linux.dark");
+        app.wait().unwrap();
+        super::screen(&ui, true);
+        assert!(!g.get_app_open() && !g.get_wl_has_frame(), "its last picture stays, dead");
+    }
 }
 
 fn mem_available_mb() -> u64 {
@@ -2047,6 +2076,10 @@ pub fn screen(ui: &AppWindow, on: bool) {
             if let Some(id) = WL.with(|w| w.borrow().windows.get(&app).copied()) {
                 WL.with(|w| w.borrow_mut().shown = Some(id));
                 send(ToWl::Show(Some(id)));
+            } else if !WL.with(|w| w.borrow().android_shown) && !app_pids().iter().any(|(a, _)| *a == app) {
+                // closed in the dark: only its last picture was left
+                g.set_app_open(false);
+                hide(ui);
             }
         }
     } else if shown.is_some() {
