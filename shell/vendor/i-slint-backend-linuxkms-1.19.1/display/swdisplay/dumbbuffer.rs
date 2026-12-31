@@ -181,7 +181,11 @@ impl crate::display::Presenter for DumbBufferDisplay {
 
         // Once a buffer is on screen, try to keep it there and send only damage.
         // Disabled with SLINT_DRM_FLIP=1.
-        if std::env::var_os("SLINT_DRM_FLIP").is_none() && !self.single.get() {
+        // Cheip OS: not when that frame switched the display off
+        if std::env::var_os("SLINT_DRM_FLIP").is_none()
+            && !self.single.get()
+            && crate::display::DISPLAY.is_wanted()
+        {
             self.drm_output.wait_for_page_flip();
             let fb = self.front_buffer.borrow().fb_handle;
             let (w, h) = self.drm_output.size();

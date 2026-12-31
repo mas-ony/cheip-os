@@ -185,6 +185,11 @@ impl DrmOutput {
             None => None,
         };
         let current_mode = current_crtc.and_then(|crtc| drm_device.get_crtc(crtc).ok()?.mode());
+        // Cheip OS: off, as a shell that ended in the dark left it: its light
+        // waits for the first frame
+        if current_mode.is_none() {
+            crate::display::display_switched(false);
+        }
 
         let mode = std::env::var("SLINT_DRM_MODE").map_or_else(
             |_| {

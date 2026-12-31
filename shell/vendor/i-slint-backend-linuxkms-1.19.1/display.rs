@@ -431,4 +431,7 @@ fn the_display_goes_off_and_comes_back_with_a_frame() {
     d.want(false);
     d.want(true);
     assert!(!d.rests() && !d.switched(true), "off and on before a frame: it never went off");
+    let d = DisplaySwitch::new();
+    d.switched(false);
+    assert!(!d.rests() && d.switched(true), "found off at the start: drawn at once, then its light");
 }
