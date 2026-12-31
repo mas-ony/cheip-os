@@ -123,6 +123,7 @@ fn img(p: &Option<PathBuf>) -> (Image, bool) {
 
 fn play_uri(ui: &AppWindow, what: Now, uri: &str, local: Option<&Path>) {
     // FORK ONLY: one player at a time has the phone's sound
+    #[cfg(feature = "native")]
     crate::ctl_rspipe::release(ui);
     let ok = PLAYER.with(|p| {
         let mut p = p.borrow_mut();

@@ -513,6 +513,7 @@ pub fn stop_audio(ui: &AppWindow, st: &mut State) {
 /// Open and start playback of a specific video file in the Files viewer
 pub fn open_video(ui: &AppWindow, st: &mut State, path: &Path) {
     // FORK ONLY: one player at a time has the phone's sound
+    #[cfg(feature = "native")]
     crate::ctl_rspipe::release(ui);
     if !ensure_player(ui, st) {
         return;
