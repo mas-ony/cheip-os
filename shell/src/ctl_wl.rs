@@ -1007,6 +1007,34 @@ mod ended_tests {
         super::forget_ended(pid);
         assert!(!known(pid));
     }
+
+    #[test]
+    fn a_frozen_app_with_the_sound_is_closed() {
+        let start = |app: &str, run: &str| {
+            let c = std::process::Command::new("sh").args(["-c", run]).stdin(std::process::Stdio::piped()).process_group(0).spawn().unwrap();
+            super::PIDS.lock().unwrap().push((app.into(), c.id()));
+            c
+        };
+        // bluealsa's plugin in its memory: here by the name of its own file
+        let plugin = std::env::temp_dir().join(format!("cheip-{}-pcm_bluealsa", std::process::id()));
+        let mut player = start("linux.player", &format!("cp /bin/sh {0}; exec {0} -c 'read x'", plugin.display()));
+        let mut other = start("linux.other", "read x");
+        while !super::has_sound(player.id(), true) {
+            assert!(player.try_wait().unwrap().is_none());
+        }
+        super::free_sound(true);
+        assert!(player.try_wait().unwrap().is_none(), "it runs: it may play");
+        super::pause_app("linux.player", true);
+        super::pause_app("linux.other", true);
+        super::free_sound(false);
+        assert!(player.try_wait().unwrap().is_none(), "the sound goes to the card, which it does not have");
+        super::free_sound(true);
+        assert!(player.try_wait().unwrap().is_some(), "closed");
+        assert!(other.try_wait().unwrap().is_none(), "frozen without a sound: it stays");
+        super::kill_app("linux.other");
+        other.wait().unwrap();
+        std::fs::remove_file(plugin).unwrap();
+    }
 }
 
 fn mem_available_mb() -> u64 {
@@ -1384,6 +1412,48 @@ pub fn kill_app(app: &str) {
     WL.with(|w| {
         w.borrow_mut().windows.remove(app);
     });
+}
+
+/// A sound of the shell starts. The phone's sound card takes one program at a
+/// time, Bluetooth headphones too, and an app frozen while it had them (a
+/// video in the browser) kept the shell silent until it was closed, three
+/// minutes later. Closed now; the browser has its tabs saved
+pub fn free_speaker() {
+    free_sound(crate::system::bt_route());
+}
+
+fn free_sound(bluetooth: bool) {
+    let frozen = |pid: u32| std::fs::read_to_string(format!("/proc/{pid}/stat")).is_ok_and(|s| s.rsplit(") ").next().is_some_and(|s| s.starts_with('T')));
+    for (app, pid) in app_pids() {
+        if !frozen(pid) || !has_sound(pid, bluetooth) {
+            continue;
+        }
+        eprintln!("wayland: {app} closed, it was frozen with the sound");
+        kill_app(&app);
+        crate::ctl_mem::mark_killed(&app);
+        // the browser needs some 200 ms for it on a Pixel 3a XL
+        for _ in 0..100 {
+            let left = has_sound(pid, bluetooth);
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            if !left {
+                break;
+            }
+        }
+    }
+}
+
+/// Whether a program of this group has the sound card open or, when the sound
+/// goes to Bluetooth headphones, bluealsa's plugin in its memory: paused it
+/// keeps them too, and none of its open files says so
+/// shortcut: the plugin stays there after the last sound, so a page that is
+/// done playing is closed as well, ask bluealsa for its clients if that hurts
+fn has_sound(group: u32, bluetooth: bool) -> bool {
+    let list = |d: String| std::fs::read_dir(d).into_iter().flatten().flatten().map(|e| e.path());
+    let card = |f: std::path::PathBuf| std::fs::read_link(f).is_ok_and(|f| f.to_str().is_some_and(|f| f.starts_with("/dev/snd/pcm") && f.ends_with('p')));
+    list("/proc".into())
+        .filter_map(|p| p.file_name()?.to_str()?.parse::<i32>().ok())
+        .filter(|p| unsafe { libc::getpgid(*p) } == group as i32)
+        .any(|p| if bluetooth { std::fs::read_to_string(format!("/proc/{p}/maps")).is_ok_and(|m| m.contains("pcm_bluealsa")) } else { list(format!("/proc/{p}/fd")).any(card) })
 }
 
 /// An Android app is being opened (Android may still be starting)

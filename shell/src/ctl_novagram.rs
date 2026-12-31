@@ -238,6 +238,7 @@ mod voice {
         stop();
         let Ok(pb) = make("playbin") else { return false };
         let Some(uri) = crate::media::file_uri(std::path::Path::new(path)) else { return false };
+        crate::ctl_wl::free_speaker();
         pb.set_property("uri", &uri);
         // sound only: no window for a video stream
         if let Ok(fake) = make("fakesink") {

@@ -727,6 +727,11 @@ pub fn play_system(sound: crate::feedback::Sound, v: f32) {
     if v <= 0.001 {
         return;
     }
+    // an alarm, a timer or a call is worth a page: the other sounds are not
+    #[cfg(feature = "native")]
+    if matches!(sound, crate::feedback::Sound::Ring(_) | crate::feedback::Sound::Alarm(_)) {
+        crate::ctl_wl::free_speaker();
+    }
     let mut hw = HW_LEVEL.with(|h| h.get());
     // With music on, the sounds of the lock and the charger are at most as
     // loud as it. Lifting the hardware for them and turning the music down to

@@ -198,6 +198,7 @@ impl Player {
     /// A stream or a podcast episode on the network (http, https)
     pub fn load_uri(&mut self, uri: &str) -> Result<(), String> {
         self.stop();
+        crate::ctl_wl::free_speaker();
         self.playbin.set_property("uri", uri);
         self.playbin.set_state(gst::State::Playing).map_err(|e| e.to_string())?;
         self.playing = true;
@@ -219,7 +220,9 @@ impl Player {
     }
 
     fn open(&self, play: bool) {
-        if !play {
+        if play {
+            crate::ctl_wl::free_speaker();
+        } else {
             let at = self.length().and(self.place());
             self.back.set(at);
             self.last.set(at);
