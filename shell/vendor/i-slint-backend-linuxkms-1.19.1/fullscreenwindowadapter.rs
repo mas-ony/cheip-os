@@ -130,6 +130,14 @@ impl FullscreenWindowAdapter {
     }
 
     pub fn render_if_needed(self: Rc<Self>) -> Result<(), PlatformError> {
+        // Cheip OS: the display goes off and comes back with a frame, there is
+        // nothing to draw for in between
+        if crate::display::DISPLAY.needs_frame() {
+            self.redraw_requested.set(true);
+        }
+        if crate::display::DISPLAY.rests() {
+            return Ok(());
+        }
         // Cheip OS: frame rate cap. The redraw stays requested and a timer
         // wakes the loop when the frame may be drawn
         if self.redraw_requested.get() {

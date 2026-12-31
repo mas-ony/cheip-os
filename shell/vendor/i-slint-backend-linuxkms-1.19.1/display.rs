@@ -202,7 +202,7 @@ pub(crate) mod noop_presenter {
 // when the screen is idle. Frames are only skipped or deferred, never sped
 // up: page flips stay aligned to the vsync as before.
 
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 
 /// Frame rate chosen by the shell: 0 = dynamic, otherwise a cap in fps
 static FPS_SETTING: AtomicU32 = AtomicU32::new(60);
@@ -338,4 +338,97 @@ impl FramePacer {
             self.chain.set(false);
         }
     }
+}
+
+// ---- Cheip OS: the display off -------------------------------------------
+//
+// With only its light off, the display's clocks, memory and panel kept
+// running: 220 mW on a Pixel 3a XL, a third of all it used in the dark. The
+// display goes off with the first frame after set_display(false), nothing is
+// drawn while it is off, and the first frame after set_display(true) sets its
+// mode again, as at the start.
+
+pub(crate) struct DisplaySwitch {
+    wanted: AtomicBool,
+    off: AtomicBool,
+    /// a frame must follow, also when nothing else on the screen changed
+    frame: AtomicBool,
+}
+
+pub(crate) static DISPLAY: DisplaySwitch = DisplaySwitch::new();
+static DISPLAY_HOOK: std::sync::OnceLock<fn()> = std::sync::OnceLock::new();
+
+/// Switch the display off or on, from the thread of the event loop
+pub fn set_display(on: bool) {
+    DISPLAY.want(on);
+}
+
+/// The panel takes no commands now, those for its light either
+pub fn display_is_off() -> bool {
+    DISPLAY.off.load(Ordering::Relaxed)
+}
+
+/// Called when the display is back, with its first frame on it
+pub fn set_display_hook(f: fn()) {
+    let _ = DISPLAY_HOOK.set(f);
+}
+
+/// The output switched the display
+#[allow(unused)]
+pub(crate) fn display_switched(on: bool) {
+    if DISPLAY.switched(on)
+        && let Some(f) = DISPLAY_HOOK.get()
+    {
+        f();
+    }
+}
+
+impl DisplaySwitch {
+    const fn new() -> Self {
+        Self {
+            wanted: AtomicBool::new(true),
+            off: AtomicBool::new(false),
+            frame: AtomicBool::new(false),
+        }
+    }
+
+    fn want(&self, on: bool) {
+        if self.wanted.swap(on, Ordering::Relaxed) != on {
+            self.frame.store(true, Ordering::Relaxed);
+        }
+    }
+
+    pub(crate) fn is_wanted(&self) -> bool {
+        self.wanted.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn needs_frame(&self) -> bool {
+        self.frame.swap(false, Ordering::Relaxed)
+    }
+
+    /// Off, and to stay so: nothing to draw for
+    pub(crate) fn rests(&self) -> bool {
+        self.off.load(Ordering::Relaxed) && !self.is_wanted()
+    }
+
+    /// True when the display came back
+    fn switched(&self, on: bool) -> bool {
+        self.off.swap(!on, Ordering::Relaxed) && on
+    }
+}
+
+#[test]
+fn the_display_goes_off_and_comes_back_with_a_frame() {
+    let d = DisplaySwitch::new();
+    assert!(!d.needs_frame() && !d.rests());
+    d.want(false);
+    assert!(d.needs_frame() && !d.rests(), "the frame that switches it off");
+    assert!(!d.switched(false));
+    assert!(!d.needs_frame() && d.rests(), "nothing is drawn while it is off");
+    d.want(true);
+    assert!(d.needs_frame() && !d.rests(), "the frame that brings it back");
+    assert!(d.switched(true), "its light may go on");
+    d.want(false);
+    d.want(true);
+    assert!(!d.rests() && !d.switched(true), "off and on before a frame: it never went off");
 }

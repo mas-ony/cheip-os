@@ -288,7 +288,9 @@ impl DrmOutput {
         sync_file: &OwnedFd,
     ) -> bool {
         use std::os::fd::AsRawFd;
-        if matches!(*self.page_flip_state.borrow(), PageFlipState::NoFrameBufferPosted) {
+        if matches!(*self.page_flip_state.borrow(), PageFlipState::NoFrameBufferPosted)
+            || !crate::display::DISPLAY.is_wanted()
+        {
             return false;
         }
         let FencedFlips::Supported { flip, failures_in_a_row } = self.fenced_flips() else {
@@ -387,6 +389,24 @@ impl DrmOutput {
         framebuffer_handle: drm::control::framebuffer::Handle,
         buffer_to_keep_alive: Option<Box<dyn Buffer>>,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        // Cheip OS: the display is not needed, see `display::set_display`
+        if !crate::display::DISPLAY.is_wanted() {
+            if crate::display::display_is_off() {
+                return Ok(());
+            }
+            self.wait_for_page_flip();
+            match self.drm_device.set_crtc(self.crtc, None, (0, 0), &[], None) {
+                Ok(()) => {
+                    *self.page_flip_state.borrow_mut() = PageFlipState::NoFrameBufferPosted;
+                    crate::display::display_switched(false);
+                    return Ok(());
+                }
+                Err(e) => {
+                    eprintln!("The display stays on without its light: {e}");
+                    crate::display::set_display(true);
+                }
+            }
+        }
         if !matches!(*self.page_flip_state.borrow(), PageFlipState::NoFrameBufferPosted) {
             self.drm_device
                 .page_flip(self.crtc, framebuffer_handle, drm::control::PageFlipFlags::EVENT, None)
@@ -406,6 +426,7 @@ impl DrmOutput {
                 )
                 .map_err(|e| format!("Error presenting framebuffer on screen: {e}"))?;
             *self.page_flip_state.borrow_mut() = PageFlipState::InitialBufferPosted;
+            crate::display::display_switched(true);
         }
 
         Ok(())

@@ -3264,6 +3264,8 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         // The keyboard's clipboard: what the shell's fields copy, newest first
         #[cfg(feature = "device")]
         i_slint_backend_linuxkms::set_clipboard_hook(clip_copied);
+        #[cfg(feature = "device")]
+        i_slint_backend_linuxkms::set_display_hook(sys::light_back);
         let w = ui.as_weak();
         ui.global::<Kbd>().on_paste_clip(move |t| {
             if let Some(ui) = w.upgrade() {

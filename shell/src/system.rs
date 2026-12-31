@@ -698,14 +698,41 @@ pub fn brightness() -> Option<f32> {
     Some(if max > 0.0 { cur / max } else { 1.0 })
 }
 
+/// What the light was asked for while the display was off, by file
+#[cfg(feature = "device")]
+static LIGHT_LATER: std::sync::Mutex<std::collections::BTreeMap<&str, String>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// Writes a file of the screen's light. A display that is off takes nothing,
+/// and the failed write leaves the Pixel 3a XL's panel driver in the wrong
+/// mode for its next start: then it waits until the display is back
+fn set_light(file: &'static str, value: String) {
+    #[cfg(feature = "device")]
+    if i_slint_backend_linuxkms::display_is_off() {
+        LIGHT_LATER.lock().unwrap_or_else(|e| e.into_inner()).insert(file, value);
+        return;
+    }
+    if let Some(d) = backlight_dir() {
+        let _ = fs::write(d.join(file), value);
+    }
+}
+
+/// The display is back, with its first picture on it
+#[cfg(feature = "device")]
+pub fn light_back() {
+    let later = std::mem::take(&mut *LIGHT_LATER.lock().unwrap_or_else(|e| e.into_inner()));
+    for (file, value) in later {
+        set_light(file, value);
+    }
+}
+
 /// Spegne o riaccende il pannello (bl_power: 0 acceso, 4 spento)
 pub fn set_screen(on: bool) {
     if on {
         notif_light(false);
     }
-    if let Some(d) = backlight_dir() {
-        let _ = fs::write(d.join("bl_power"), if on { "0" } else { "4" });
-    }
+    set_light("bl_power", if on { "0" } else { "4" }.into());
+    #[cfg(feature = "device")]
+    i_slint_backend_linuxkms::set_display(on);
     set_key_lights(on);
 }
 
@@ -740,11 +767,9 @@ pub fn notif_light(on: bool) {
 }
 
 pub fn set_brightness(v: f32) {
-    if let Some(d) = backlight_dir() {
-        if let Some(max) = read_trim(d.join("max_brightness")).and_then(|m| m.parse::<f32>().ok()) {
-            let val = ((v.clamp(0.02, 1.0)) * max).round() as i64;
-            let _ = fs::write(d.join("brightness"), val.to_string());
-        }
+    if let Some(max) = backlight_dir().and_then(|d| read_trim(d.join("max_brightness"))).and_then(|m| m.parse::<f32>().ok()) {
+        let val = ((v.clamp(0.02, 1.0)) * max).round() as i64;
+        set_light("brightness", val.to_string());
     }
 }
 
