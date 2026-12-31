@@ -628,6 +628,25 @@ class Tab:
         self.view = None
 
 
+def bluetooth_sound(ctx):
+    """WebKit keeps every page in a box without the system bus, the only place
+    where the sound library finds the Bluetooth service (bluealsa): videos were
+    silent on headphones. The box gets a bus that knows that service and no
+    other: a page that broke out of the engine must not reach the modem"""
+    import subprocess
+    path = os.path.join(os.path.dirname(SOCK), "cheip-web-bus")
+    ready, theirs = os.pipe()  # "ready" stays open: the bus ends with the browser
+    try:
+        subprocess.Popen(["xdg-dbus-proxy", "--fd=%d" % theirs, "unix:path=/run/dbus/system_bus_socket", path,
+                          "--filter", "--talk=org.bluealsa"], pass_fds=[theirs])
+    except OSError as e:
+        print("cheip-web: no sound on Bluetooth", e, file=sys.stderr)
+    os.close(theirs)
+    if os.read(ready, 1):
+        ctx.add_path_to_sandbox(path, True)
+        os.environ["DBUS_SYSTEM_BUS_ADDRESS"] = "unix:path=" + path
+
+
 class Engine(Gtk.ApplicationWindow):
     def __init__(self, app, url):
         super().__init__(application=app, title="Browser")
@@ -673,6 +692,7 @@ class Engine(Gtk.ApplicationWindow):
         if self.ctx is None:
             self.ctx = WebKit.WebContext.get_default()
         self.ctx.set_cache_model(WebKit.CacheModel.DOCUMENT_BROWSER)
+        bluetooth_sound(self.ctx)
         self.ucm = WebKit.UserContentManager()
         # Text selection by touch, as on Android: hold a word to select it,
         # keep the finger down and move to select more. The page tells the
