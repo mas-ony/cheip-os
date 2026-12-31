@@ -731,8 +731,12 @@ pub fn set_screen(on: bool) {
         notif_light(false);
     }
     set_light("bl_power", if on { "0" } else { "4" }.into());
+    // The whole display only where the device's shell.env asks for it: not
+    // every panel and touchscreen comes back from that
     #[cfg(feature = "device")]
-    i_slint_backend_linuxkms::set_display(on);
+    if std::env::var_os("CHEIP_DISPLAY_OFF").is_some() {
+        i_slint_backend_linuxkms::set_display(on);
+    }
     set_key_lights(on);
 }
 
