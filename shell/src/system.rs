@@ -1571,8 +1571,14 @@ pub fn volume() -> Option<f32> {
             }
         }
     }
-    let out = Command::new("amixer").args(["-M", "get", &ctl]).output().ok()?;
+    let out = Command::new("amixer").args([curve(&ctl), "get", &ctl]).output().ok()?;
     parse_volume(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// Bluetooth headphones have a volume curve of their own. With the one of amixer on top (-M),
+/// half the slider was 30% of their volume
+fn curve(ctl: &str) -> &'static str {
+    if ctl.contains("A2DP") { "-R" } else { "-M" }
 }
 
 /// All simple mixer control names reported by `amixer scontrols`
@@ -1719,7 +1725,7 @@ pub fn set_volume(v: f32) {
         run("amixer", &["-q", "set", "Speaker", step]);
         return;
     }
-    run("amixer", &["-q", "-M", "set", &ctl, &format!("{}%", (v.clamp(0.0, 1.0) * 100.0).round())]);
+    run("amixer", &["-q", curve(&ctl), "set", &ctl, &format!("{}%", (v.clamp(0.0, 1.0) * 100.0).round())]);
 }
 
 // ---------- Bluetooth ----------
@@ -1958,6 +1964,7 @@ mod tests {
         assert!(asound_mark(Some("11:22:33:44:55:66")).ends_with("11:22:33:44:55:66"));
         assert!(!asound_mark(None).contains("Bluetooth"));
         assert_eq!(pick_control(&["Mic".into(), "JBL A2DP".into()]).as_deref(), Some("JBL A2DP"));
+        assert_eq!((curve("JBL A2DP"), curve("Master")), ("-R", "-M"));
         assert_eq!(pick_control(&["ADC1".into(), "RX1 Digital".into(), "RX4 Digital".into()]).as_deref(), Some("RX4 Digital"));
         assert_eq!(parse_db("Mono: 104 [-20.00dB]"), Some(-20.0));
         assert_eq!(level_to_db(0.0), -84);
