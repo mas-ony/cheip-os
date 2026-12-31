@@ -1026,10 +1026,11 @@ mod ended_tests {
         assert!(player.try_wait().unwrap().is_none(), "it runs: it may play");
         super::pause_app("linux.player", true);
         super::pause_app("linux.other", true);
+        while [&player, &other].iter().any(|c| !std::fs::read_to_string(format!("/proc/{}/stat", c.id())).unwrap().contains(") T ")) {}
         super::free_sound(false);
         assert!(player.try_wait().unwrap().is_none(), "the sound goes to the card, which it does not have");
         super::free_sound(true);
-        assert!(player.try_wait().unwrap().is_some(), "closed");
+        assert!((0..500).any(|_| player.try_wait().unwrap().is_some() || { std::thread::sleep(std::time::Duration::from_millis(10)); false }), "closed");
         assert!(other.try_wait().unwrap().is_none(), "frozen without a sound: it stays");
         super::kill_app("linux.other");
         other.wait().unwrap();
@@ -1099,7 +1100,7 @@ fn trim_background_apps() {
     for (app, pid) in close {
         eprintln!("wayland: low memory, closing {app} ({pid})");
         // the whole process group: Firefox has a process per tab
-        let _ = std::process::Command::new("kill").args(["-TERM", &format!("-{pid}"), &pid.to_string()]).status();
+        signal(pid, libc::SIGTERM);
     }
 }
 
@@ -1416,9 +1417,16 @@ fn pause_app(app: &str, stop: bool) {
     crate::ctl_mpris::paused(app, stop);
     let pids: Vec<u32> = PIDS.lock().map(|p| p.iter().filter(|(a, _)| a == app).map(|(_, pid)| *pid).collect()).unwrap_or_default();
     for pid in pids {
-        let sig = if stop { "-STOP" } else { "-CONT" };
         // the whole group: the browser's web and network processes too
-        let _ = std::process::Command::new("kill").args([sig, &format!("-{pid}")]).status();
+        signal(pid, if stop { libc::SIGSTOP } else { libc::SIGCONT });
+    }
+}
+
+/// To every program of an app. Not with the program kill: the one of Ubuntu
+/// 24.04 reads only the first digit of -1234, and -1 is everything that runs
+fn signal(pid: u32, sig: i32) {
+    for p in [-(pid as i32), pid as i32] {
+        unsafe { libc::kill(p, sig) };
     }
 }
 
@@ -1432,7 +1440,7 @@ pub fn kill_app(app: &str) {
     let mut pids = PIDS.lock().unwrap_or_else(|e| e.into_inner());
     pids.retain(|(a, pid)| {
         if a == app {
-            let _ = std::process::Command::new("kill").args(["-TERM", &format!("-{pid}"), &pid.to_string()]).status();
+            signal(*pid, libc::SIGTERM);
             false
         } else {
             true
