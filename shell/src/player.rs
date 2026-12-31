@@ -13,7 +13,7 @@ pub enum Event {
 }
 
 #[cfg(feature = "native")]
-pub use real::{set_media_gain, Player};
+pub use real::{follow_headphones, set_media_gain, Player};
 #[cfg(not(feature = "native"))]
 pub fn set_media_gain(_g: f32) {}
 #[cfg(not(feature = "native"))]
@@ -138,6 +138,14 @@ pub fn set_media_gain(g: f32) {
     });
 }
 
+/// Headphones just connected: what plays opens again, on them (poll). A
+/// paused player is closed and takes no message: play finds them by itself
+pub fn follow_headphones() {
+    for pb in PLAYBINS.lock().unwrap_or_else(|e| e.into_inner()).iter().filter_map(|w| w.upgrade()) {
+        let _ = pb.post_message(gst::message::Application::new(gst::Structure::new_empty("headphones")));
+    }
+}
+
 impl Player {
     pub fn new<F>(max_width: u32, on_frame: F) -> Result<Self, String>
     where
@@ -206,12 +214,16 @@ impl Player {
     /// again, on the headphones that came meanwhile too, and poll() goes back
     /// to the place (live radio has no length: it starts)
     pub fn set_playing(&mut self, play: bool) {
+        self.playing = play;
+        self.open(play);
+    }
+
+    fn open(&self, play: bool) {
         if !play {
             let at = self.length().and(self.place());
             self.back.set(at);
             self.last.set(at);
         }
-        self.playing = play;
         let _ = self.playbin.set_state(match self.back.get() {
             _ if !play => gst::State::Null,
             Some(_) => gst::State::Paused,
@@ -283,6 +295,11 @@ impl Player {
             match msg.view() {
                 gst::MessageView::Eos(_) => return Event::Eos,
                 gst::MessageView::Error(e) => return Event::Error(e.error().to_string()),
+                // headphones came (follow_headphones)
+                gst::MessageView::Application(_) if self.playing => {
+                    self.open(false);
+                    self.open(true);
+                }
                 // open again after a pause (set_playing)
                 gst::MessageView::AsyncDone(_) => {
                     if let Some(t) = self.back.take() {
@@ -334,6 +351,8 @@ mod tests {
             let mut at = p.seconds();
             for early in [true, false] {
                 p.set_playing(false);
+                follow_headphones(); // not for a paused one
+                p.poll();
                 assert_eq!(p.playbin.state(gst::ClockTime::ZERO).1, gst::State::Null, "the sound card is free");
                 if let Some(f) = jump {
                     p.seek_fraction(f);
@@ -352,6 +371,13 @@ mod tests {
                 wait(&p, "goes on", &|p| p.seconds() > at + 0.3);
             }
         }
+        // headphones come while it plays: open again, from the same place
+        let at = p.seconds();
+        follow_headphones();
+        p.poll();
+        assert!(p.back.get().is_some(), "opened again");
+        wait(&p, "goes on in the headphones", &|p| p.back.get().is_none() && p.seconds() > at + 0.3);
+        assert!(p.is_playing() && p.seconds() < at + 1.5, "from {at} to {}", p.seconds());
         // a jump: the place is the new one at once, never the start
         p.seek_fraction(0.5);
         for _ in 0..30 {

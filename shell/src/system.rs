@@ -1810,12 +1810,17 @@ pub fn bt_forget(mac: &str) {
     audio_route();
 }
 
-/// The connected Bluetooth device that plays audio (A2DP sink), if any
+/// The connected Bluetooth device that plays audio (A2DP sink), if any. Its
+/// sound comes up after the link, seconds later when it was just paired, and
+/// what opens on it before that plays into nothing: the route changes to it
+/// once bluealsa has its volume
 pub fn bt_audio_sink() -> Option<String> {
+    let volume = |m: &str| Command::new("amixer").args(["-D", &format!("bluealsa:DEV={m}"), "scontrols"]).output();
+    let ready = |m: &str| bt_route() || volume(m).is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("A2DP"));
     parse_bt_devices(&btctl(&["devices", "Connected"]))
         .into_iter()
         .map(|d| d.0)
-        .find(|m| btctl(&["info", m]).contains("Audio Sink"))
+        .find(|m| btctl(&["info", m]).contains("Audio Sink") && ready(m))
 }
 
 pub const ASOUND_CONF: &str = "/etc/asound.conf";
@@ -1852,14 +1857,18 @@ pub fn audio_route() {
     if have.as_deref() != Some(want.as_str()) || late_card {
         helper(&["audio-route", bt.as_deref().unwrap_or("phone")]);
         #[cfg(feature = "native")]
-        alsa_reread();
+        {
+            alsa_reread();
+            if bt.is_some() && bt_route() {
+                crate::player::follow_headphones();
+            }
+        }
     }
 }
 
 /// alsa-lib reads /etc/asound.conf once per program: the shell kept the
 /// output it had found at its start, headphones connected later stayed
-/// silent. Forgotten here, the next sound that opens reads it again; one
-/// that is already playing stays where it is (#297)
+/// silent. Forgotten here, the next sound that opens reads it again (#297)
 #[cfg(feature = "native")]
 fn alsa_reread() {
     unsafe {
