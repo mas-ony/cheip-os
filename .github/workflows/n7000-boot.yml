@@ -3,13 +3,15 @@
 # microSD. lk2nd is for Qualcomm chips only; this phone has an Exynos 4210.
 # The source is the Galaxy S II port Nura (postmarketOS) ships, plus
 # devices/samsung-q1/boot/u-boot-n7000.patch.
-name: N7000 bootloader
+# And the microSD it starts: plain Nura (console), no Cheip OS yet, to see the
+# phone boot first.
+name: N7000 bootloader and microSD
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - devices/samsung-q1/boot/**
+      - devices/samsung-q1/**
       - .github/workflows/n7000-boot.yml
 
 permissions:
@@ -56,4 +58,65 @@ jobs:
         with:
           name: u-boot-n7000
           path: out/
+          if-no-files-found: error
+
+  microsd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: pmbootstrap
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq git openssl python3 kpartx xz-utils
+          git clone --depth 1 https://gitlab.postmarketos.org/postmarketOS/pmbootstrap.git "$HOME/pmbootstrap"
+          python3 tools/patch_pmbootstrap.py "$HOME/pmbootstrap"
+          mkdir -p "$HOME/.local/bin"
+          ln -s "$HOME/pmbootstrap/pmbootstrap.py" "$HOME/.local/bin/pmbootstrap"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          sudo modprobe loop || true
+          yes "" | pmbootstrap init || true
+          echo "WORK=$(pmbootstrap config work)" >> "$GITHUB_ENV"
+          echo "APORTS=$(pmbootstrap config aports)" >> "$GITHUB_ENV"
+      - name: Image
+        run: |
+          cp -r devices/samsung-q1/pmaports/* "$APORTS/device/testing/"
+          pmbootstrap config device samsung-q1
+          pmbootstrap config ui console
+          pmbootstrap config user cheip
+          pmbootstrap config hostname galaxy-note
+          # the same first password as the other Cheip images
+          pmbootstrap -y install --password 147147 || { tail -n 150 "$WORK/log.txt"; exit 1; }
+          mkdir exp out
+          pmbootstrap export exp
+          cp -L exp/samsung-q1.img out/nura-n7000-sd.img
+      - name: Check
+        run: |
+          set -x
+          loop=$(sudo losetup -rPf --show out/nura-n7000-sd.img)
+          sudo fdisk -l "$loop"; lsblk -f "$loop"
+          mkdir b r
+          sudo mount -o ro "${loop}p1" b
+          sudo mount -o ro,noload "${loop}p2" r
+          ls -la b; cat b/extlinux/extlinux.conf
+          # every file extlinux.conf names is there, and it is this phone's device tree
+          grep -q 'exynos4210-n7000.dtb' b/extlinux/extlinux.conf
+          awk '$1=="linux"||$1=="kernel"||$1=="initrd"||$1=="fdt"{print $2}' b/extlinux/extlinux.conf | while read -r p; do test -s "b/$p"; done
+          grep -qa 'samsung,n7000' b/exynos4210-n7000.dtb
+          ls r/usr/lib/firmware/postmarketos/brcm/
+          sudo find r/usr/lib/firmware -name 'brcmfmac4330-sdio*' | grep '\.bin'
+          cat r/etc/fstab; ! grep -q mmcblk0 r/etc/fstab
+          sudo umount b r; sudo losetup -d "$loop"
+      - name: Compress
+        run: |
+          cd out
+          xz -T0 -6 nura-n7000-sd.img
+          sha256sum nura-n7000-sd.img.xz | tee nura-n7000-sd.img.xz.sha256 | tee -a "$GITHUB_STEP_SUMMARY"
+          ls -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nura-n7000-sd
+          path: out/
+          compression-level: 0
           if-no-files-found: error

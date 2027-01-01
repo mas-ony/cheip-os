@@ -1,0 +1,36 @@
+# Reference: <https://postmarketos.org/devicepkg>
+# From Raymond Hackley's samsung-q1 (pmaports !4441) and samsung-i9100.
+# The i9100 mounts /efs at boot; not here: it holds the IMEI, nothing reads it yet.
+pkgname=device-samsung-q1
+pkgver=1
+pkgrel=0
+pkgdesc="Samsung Galaxy Note (GT-N7000)"
+url="https://postmarketos.org"
+arch="armv7"
+license="MIT"
+depends="
+	firmware-samsung-q1
+	linux-firmware-brcm
+	linux-postmarketos-exynos4
+	mesa-egl
+	postmarketos-base
+	"
+makedepends="devicepkg-dev"
+options="!check !archcheck"
+source="
+	deviceinfo
+	kernel-cmdline.conf
+"
+
+build() {
+	devicepkg_build $startdir $pkgname
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+}
+
+sha512sums="
+a1a4c3dd1ebf5e3fc1e849c4cb1d6809cdb0341c89bafb0301533e5cbfe22f4b73c29ced7fbc94783c21f48f8cb72abbe18f577dbbc256e3306017e91433de15  deviceinfo
+487588efd810986b3254fa8a645974d69d7e242e0adb86b4a2a898e88b12351198261d762892c3193d6cac5f2decdaf585feb64485e5c6cd21eaa8ff747b7479  kernel-cmdline.conf
+"
