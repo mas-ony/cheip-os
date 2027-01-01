@@ -57,8 +57,12 @@ if [ ! -e /var/lib/cheip/sleep-plugged ]; then
 	done
 fi
 
-# Anything playing or recording
+# Anything playing or recording, on the phone or on Bluetooth headphones
+# (their stream never shows in /proc/asound)
 ! grep -qs RUNNING /proc/asound/card*/pcm*/sub*/status || no "sound is playing or recording"
+for p in $(timeout 5 bluealsactl -q list-pcms 2>/dev/null); do
+	! timeout 5 bluealsactl -q info "$p" 2>/dev/null | grep -q "Running: true" || no "Bluetooth sound is playing"
+done
 
 # Flashlight on
 for f in /sys/class/leds/*flash*/brightness /sys/class/leds/*torch*/brightness; do
