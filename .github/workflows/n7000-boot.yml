@@ -1,0 +1,59 @@
+# The second bootloader of the Samsung Galaxy Note (GT-N7000): U-Boot, started
+# by Samsung's own bootloader from the KERNEL partition, starts Linux from the
+# microSD. lk2nd is for Qualcomm chips only; this phone has an Exynos 4210.
+# The source is the Galaxy S II port Nura (postmarketOS) ships, plus
+# devices/samsung-q1/boot/u-boot-n7000.patch.
+name: N7000 bootloader
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - devices/samsung-q1/boot/**
+      - .github/workflows/n7000-boot.yml
+
+permissions:
+  contents: read
+
+env:
+  COMMIT: 3a61c7f85803923d1989ff4a9bba13d166f7f4cb
+  SHA512: 97ee584bbb1cf088747a41570f3335deee01c699f2b09de32c7a2ac1006663d35437a5909fd60c04af380dbd67b1b04458d5ea9747447a077d896dbe43bf6502
+
+jobs:
+  u-boot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy gcc-arm-linux-gnueabi bison flex bc libssl-dev libgnutls28-dev device-tree-compiler swig python3-dev python3-setuptools python3-pyelftools
+      - name: Source and patch
+        run: |
+          curl -fL --retry 3 -o u-boot.tar.bz2 "https://gitlab.com/exynos4-mainline/u-boot/-/archive/$COMMIT/u-boot-$COMMIT.tar.bz2"
+          echo "$SHA512  u-boot.tar.bz2" | sha512sum -c
+          mkdir u-boot && tar xjf u-boot.tar.bz2 -C u-boot --strip-components=1
+          patch -d u-boot -p1 --fuzz=0 < devices/samsung-q1/boot/u-boot-n7000.patch
+      - name: Build
+        run: |
+          make -C u-boot trats_defconfig
+          make -C u-boot -j"$(nproc)" CROSS_COMPILE=arm-linux-gnueabi- u-boot.bin
+      - name: Check
+        run: |
+          cd u-boot
+          # nothing may be saved to the internal memory, and the load address is Samsung's
+          grep -qx 'CONFIG_ENV_IS_NOWHERE=y' .config
+          ! grep -q '^CONFIG_ENV_IS_IN_' .config
+          grep -qx 'CONFIG_TEXT_BASE=0x40008000' .config
+          grep -qa 'Samsung Galaxy Note (GT-N7000)' u-boot.bin
+          strings u-boot.bin | grep -x n7000
+          # the KERNEL partition is 8 MiB
+          size=$(stat -c %s u-boot.bin); echo "$size bytes"; [ "$size" -lt 8388608 ]
+          mkdir ../out && cp u-boot.bin ../out/u-boot-n7000.bin
+          cd ../out && sha256sum u-boot-n7000.bin | tee u-boot-n7000.bin.sha256 | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: u-boot-n7000
+          path: out/
+          if-no-files-found: error

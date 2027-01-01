@@ -1,0 +1,54 @@
+diff --git a/arch/arm/dts/exynos4210-trats.dts b/arch/arm/dts/exynos4210-trats.dts
+index 39287a8..600fc61 100644
+--- a/arch/arm/dts/exynos4210-trats.dts
++++ b/arch/arm/dts/exynos4210-trats.dts
+@@ -10,7 +10,7 @@
+ #include "exynos4210.dtsi"
+ 
+ / {
+-	model = "Samsung Trats based on Exynos4210";
++	model = "Samsung Galaxy Note (GT-N7000)";
+ 	compatible = "samsung,trats", "samsung,exynos4210";
+ 
+ 	config {
+diff --git a/board/samsung/common/misc.c b/board/samsung/common/misc.c
+index a6ba41d..36a8ae2 100644
+--- a/board/samsung/common/misc.c
++++ b/board/samsung/common/misc.c
+@@ -94,7 +94,7 @@ void set_board_info(void)
+ #endif
+ #ifdef CONFIG_OF_LIBFDT
+ 	const char *bdtype = "";
+-	const char *bdname = CONFIG_SYS_BOARD;
++	const char *bdname = "n7000";
+ 
+ #ifdef CONFIG_BOARD_TYPES
+ 	bdtype = get_board_type();
+diff --git a/board/samsung/trats/trats.c b/board/samsung/trats/trats.c
+index 33bf8be..1d92918 100644
+--- a/board/samsung/trats/trats.c
++++ b/board/samsung/trats/trats.c
+@@ -172,8 +172,8 @@ static int pmic_init_max8997(void)
+ 	val = max8997_reg_ldo(3000000) | DIS_LDO;	/* OFF */
+ 	ret |= pmic_reg_write(dev, MAX8997_REG_LDO13CTRL, val);
+ 
+-	/* LDO14 MOTOR: 3.0V */
+-	val = max8997_reg_ldo(3000000) | DIS_LDO;	/* OFF */
++	/* LDO14 VLCD on the N7000 (the motor on the i9100): 2.2V */
++	val = max8997_reg_ldo(2200000) | DIS_LDO;	/* OFF */
+ 	ret |= pmic_reg_write(dev, MAX8997_REG_LDO14CTRL, val);
+ 
+ 	/* LDO15 LED_A: 2.8V */
+diff --git a/configs/trats_defconfig b/configs/trats_defconfig
+index 8849cd0..87bfb50 100644
+--- a/configs/trats_defconfig
++++ b/configs/trats_defconfig
+@@ -41,6 +41,8 @@ CONFIG_CMD_PMIC=y
+ CONFIG_CMD_EXT4_WRITE=y
+ CONFIG_OF_CONTROL=y
+ CONFIG_ENV_OVERWRITE=y
++# CONFIG_ENV_IS_IN_MMC is not set
++CONFIG_ENV_IS_NOWHERE=y
+ CONFIG_ENV_RELOC_GD_ENV_ADDR=y
+ CONFIG_ENV_VARS_UBOOT_RUNTIME_CONFIG=y
+ CONFIG_NO_NET=y
