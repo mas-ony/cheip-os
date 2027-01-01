@@ -2562,15 +2562,22 @@ pub fn opened(ui: &Win) {
     });
 }
 
-/// Removed from the phone: the library goes, with the subscriptions, the
-/// history and the API key
-#[allow(dead_code)] // the shell calls it (shell/src/ctl_rspipe.rs)
 /// FORK ONLY: another player of the shell starts. The phone's sound goes to
 /// one player at a time, and a paused video still holds it
+#[allow(dead_code)] // the shell calls it (shell/src/ctl_rspipe.rs)
 pub fn release_player(ui: &Win) {
     stop_video(ui);
 }
 
+/// FORK ONLY: a video plays or a download runs, the phone must not go to sleep
+#[allow(dead_code)] // the shell calls it (shell/src/ctl_rspipe.rs)
+pub fn at_work(ui: &Win) -> bool {
+    ui.global::<RsPipe>().get_video_playing() || with(|st| !st.downloading.is_empty()) == Some(true)
+}
+
+/// Removed from the phone: the library goes, with the subscriptions, the
+/// history and the API key
+#[allow(dead_code)] // the shell calls it (shell/src/ctl_rspipe.rs)
 pub fn forget() {
     let _ = std::fs::remove_dir_all(super::library::dir());
     with(|st| {
@@ -2886,5 +2893,26 @@ mod tests {
         assert_eq!(short_count(2_000_000_000), "2B");
         assert_eq!(clock(245), "4:05");
         assert_eq!(clock(3723), "1:02:03");
+    }
+
+    #[test]
+    fn a_video_or_a_download_keeps_the_phone_awake() {
+        use slint::platform::{software_renderer::MinimalSoftwareWindow, Platform, PlatformError, WindowAdapter};
+        struct NoScreen;
+        impl Platform for NoScreen {
+            fn create_window_adapter(&self) -> Result<std::rc::Rc<dyn WindowAdapter>, PlatformError> {
+                Ok(MinimalSoftwareWindow::new(Default::default()))
+            }
+        }
+        slint::platform::set_platform(Box::new(NoScreen)).unwrap();
+        let ui = Win::new().unwrap();
+        assert!(!at_work(&ui), "RSPipe was never opened");
+        install(&ui, Library::default(), true, 0);
+        assert!(!at_work(&ui));
+        ui.global::<RsPipe>().set_video_playing(true);
+        assert!(at_work(&ui), "a video plays");
+        ui.global::<RsPipe>().set_video_playing(false);
+        with(|st| st.downloading.insert("a".into(), 5));
+        assert!(at_work(&ui), "a download runs");
     }
 }

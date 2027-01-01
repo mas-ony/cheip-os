@@ -69,12 +69,17 @@ pub fn wire(ui: &Win) {
     ui::wire(ui);
 }
 
-/// Removed from the phone: subscriptions, history and the API key go
 /// FORK ONLY: RSPipe's player lets the sound go, for another player
 pub fn release(ui: &Win) {
     ui::release_player(ui);
 }
 
+/// FORK ONLY: a video or a download that sleep would stop
+pub fn at_work(ui: &Win) -> bool {
+    ui::at_work(ui)
+}
+
+/// Removed from the phone: subscriptions, history and the API key go
 pub fn forget() {
     ui::forget();
 }

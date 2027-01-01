@@ -64,6 +64,8 @@ fn busy(ui: &AppWindow, st: &Shared) -> bool {
         || ui.global::<Audio>().get_active() && (ui.global::<Audio>().get_own() || ui.global::<Audio>().get_playing())
         || ui.global::<Nova>().get_call_on()
         || ui.global::<Nova>().get_call_incoming()
+        // FORK ONLY: RSPipe's own player and downloads
+        || crate::ctl_rspipe::at_work(ui)
 }
 
 /// Seconds until the next thing that must happen on time
