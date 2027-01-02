@@ -1,0 +1,158 @@
+# Cheip OS on a microSD for the Samsung Galaxy Note (GT-N7000), started by the
+# U-Boot of n7000-boot.yml. Its own build of the shell: the phone is a
+# Cortex-A9, and the armv7 shell of the releases (Cortex-A7) stops there with
+# "Illegal instruction".
+name: N7000 Cheip OS microSD
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - devices/samsung-q1/pmaports/**
+      - .github/workflows/n7000-cheip.yml
+
+permissions:
+  contents: read
+
+jobs:
+  shell:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      CHEIP_ARCH: armv7
+      CHEIP_CPU: cortex-a9
+      # FemtoVG on the GPU, the CPU renderer when that fails
+      CHEIP_FEATURES: device
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        run: |
+          VER="$(tr -d ' \n' < RELEASE)"
+          sed -i "0,/^version = .*/s//version = \"$VER\"/" shell/Cargo.toml
+      - name: Alpine edge armv7 sysroot
+        run: sh scripts/cross-sysroot.sh "$PWD/sysroot"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-unknown-linux-musleabihf
+      - uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: v2-u2404
+          workspaces: shell
+          shared-key: armv7-a9
+          cache-on-failure: true
+      - name: Build
+        run: sh scripts/cross-shell.sh sysroot cheip-shell-armv7 strip
+      - name: No instruction the Cortex-A9 lacks
+        run: |
+          llvm-objdump-23 -d --no-show-raw-insn --mcpu=cortex-a15 cheip-shell-armv7 > dis.txt
+          lines=$(wc -l < dis.txt); echo "$lines lines"; [ "$lines" -gt 100000 ]
+          if grep -P '\t(sdiv|udiv|vfma|vfms|vfnma|vfnms)[.a-z0-9]*\t' dis.txt > bad.txt; then
+            echo "::error::$(wc -l < bad.txt) instructions of a newer CPU"; head -20 bad.txt; exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shell-armv7-a9
+          path: cheip-shell-armv7
+          retention-days: 7
+
+  image:
+    needs: shell
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: shell-armv7-a9
+          path: prebuilt/
+      - name: Version and the shell in the source
+        run: |
+          VER="$(tr -d ' \n' < RELEASE)"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          sed -i "0,/^version = .*/s//version = \"$VER\"/" shell/Cargo.toml
+          sed -i "s/^pkgver=.*/pkgver=$VER/" packaging/cheip-shell/APKBUILD packaging/postmarketos-ui-cheip/APKBUILD
+          # the official updates carry the Cortex-A7 shell: this phone must not get them
+          sed -i '/^grep -qxF "$repo"/d' packaging/postmarketos-ui-cheip/postmarketos-ui-cheip.post-install
+          if grep -q 'echo "$repo"' packaging/postmarketos-ui-cheip/postmarketos-ui-cheip.post-install; then exit 1; fi
+          chmod 755 prebuilt/cheip-shell-armv7 && git add -f prebuilt/cheip-shell-armv7
+          git -c user.name=ci -c user.email=ci@example.org commit -qam "n7000 $VER"
+      - name: pmbootstrap
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq git openssl python3 kpartx xz-utils cloud-guest-utils
+          git clone --depth 1 https://gitlab.postmarketos.org/postmarketOS/pmbootstrap.git "$HOME/pmbootstrap"
+          python3 tools/patch_pmbootstrap.py "$HOME/pmbootstrap"
+          mkdir -p "$HOME/.local/bin"
+          ln -s "$HOME/pmbootstrap/pmbootstrap.py" "$HOME/.local/bin/pmbootstrap"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          sudo modprobe loop || true
+          yes "" | pmbootstrap init || true
+          pmbootstrap config user cheip
+          pmbootstrap config hostname cheip-os
+          pmbootstrap config timezone Asia/Jakarta
+          # the shell's services are OpenRC scripts
+          pmbootstrap config service_manager openrc
+          echo "WORK=$(pmbootstrap config work)" >> "$GITHUB_ENV"
+          echo "APORTS=$(pmbootstrap config aports)" >> "$GITHUB_ENV"
+      - name: Packages
+        run: |
+          mkdir -p "$APORTS/cheip"
+          cp -r devices/samsung-q1/pmaports/* "$APORTS/device/testing/"
+          cp -r packaging/cheip-shell packaging/postmarketos-ui-cheip "$APORTS/cheip/"
+          git archive --format=tar.gz --prefix="cheip-os-$VER/" -o "$APORTS/cheip/cheip-shell/cheip-os-$VER.tar.gz" HEAD
+          cp keys/cheip-os.rsa.pub "$APORTS/cheip/postmarketos-ui-cheip/"
+          pmbootstrap config device samsung-q1
+          pmbootstrap config ui cheip
+          pmbootstrap checksum cheip-shell postmarketos-ui-cheip
+          build() { pmbootstrap build --arch armv7 cheip-shell postmarketos-ui-cheip; }
+          build || { sleep 60; build; } || { tail -n 120 "$WORK/log.txt"; exit 1; }
+      - name: Image
+        run: |
+          # the same first password as the other Cheip images
+          pmbootstrap -y install --password 147147 || { tail -n 150 "$WORK/log.txt"; exit 1; }
+          mkdir exp out
+          pmbootstrap export exp
+          cp -L exp/samsung-q1.img out/cheip-n7000-sd.img
+      - name: Check
+        run: |
+          set -x
+          # on a copy as big as a 32 GB card, grown the way cheip-shell does it
+          cp --sparse=always out/cheip-n7000-sd.img card.img
+          truncate -s 29G card.img
+          loop=$(sudo losetup -Pf --show card.img)
+          mkdir b r
+          sudo mount -o ro "${loop}p1" b
+          sudo mount "${loop}p2" r
+          df -h r
+          cat b/extlinux/extlinux.conf
+          grep -q 'fdt /exynos4210-n7000.dtb' b/extlinux/extlinux.conf
+          awk '$1=="linux"||$1=="kernel"||$1=="initrd"||$1=="fdt"{print $2}' b/extlinux/extlinux.conf | while read -r p; do test -s "b/$p"; done
+          grep -qa 'samsung,n7000' b/exynos4210-n7000.dtb
+          # the shell is the one built for this phone
+          sudo cmp r/usr/bin/cheip-shell prebuilt/cheip-shell-armv7
+          cat r/etc/apk/repositories; if grep -q 'cheip-os/ota' r/etc/apk/repositories; then exit 1; fi
+          ls r/etc/runlevels/default
+          for s in cheip-shell networkmanager cheip-usb sshd; do test -L "r/etc/runlevels/default/$s"; done
+          sudo find r/usr/lib/firmware -name 'brcmfmac4330-sdio*'
+          if grep -q mmcblk0 r/etc/fstab; then exit 1; fi
+          for t in growpart sfdisk partx resize2fs findmnt lsblk; do sudo find r/bin r/sbin r/usr/bin r/usr/sbin -name "$t" | grep -q .; done
+          ls r/usr/lib/xorg r/usr/lib/dri 2>/dev/null | grep -iE 'lima|exynos' || true
+          sudo growpart "$loop" 2
+          sudo resize2fs "${loop}p2"
+          df -h r
+          [ "$(df --output=size -BG r | tail -1 | tr -dc 0-9)" -ge 25 ]
+          sudo umount b r; sudo losetup -d "$loop"; rm card.img
+      - name: Compress
+        run: |
+          cd out
+          stat -c '%s bytes' cheip-n7000-sd.img | tee -a "$GITHUB_STEP_SUMMARY"
+          xz -T0 -6 cheip-n7000-sd.img
+          sha256sum cheip-n7000-sd.img.xz | tee cheip-n7000-sd.img.xz.sha256 | tee -a "$GITHUB_STEP_SUMMARY"
+          ls -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cheip-n7000-sd
+          path: out/
+          compression-level: 0
+          if-no-files-found: error
