@@ -46,7 +46,7 @@ jobs:
           cd u-boot
           # nothing may be saved to the internal memory, and the load address is Samsung's
           grep -qx 'CONFIG_ENV_IS_NOWHERE=y' .config
-          ! grep -q '^CONFIG_ENV_IS_IN_' .config
+          if grep '^CONFIG_ENV_IS_IN_' .config; then exit 1; fi
           grep -qx 'CONFIG_TEXT_BASE=0x40008000' .config
           grep -qa 'Samsung Galaxy Note (GT-N7000)' u-boot.bin
           strings u-boot.bin | grep -x n7000
@@ -106,7 +106,7 @@ jobs:
           grep -qa 'samsung,n7000' b/exynos4210-n7000.dtb
           ls r/usr/lib/firmware/postmarketos/brcm/
           sudo find r/usr/lib/firmware -name 'brcmfmac4330-sdio*' | grep '\.bin'
-          cat r/etc/fstab; ! grep -q mmcblk0 r/etc/fstab
+          cat r/etc/fstab; if grep -q mmcblk0 r/etc/fstab; then exit 1; fi
           sudo umount b r; sudo losetup -d "$loop"
       - name: Compress
         run: |
