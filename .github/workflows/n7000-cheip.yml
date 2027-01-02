@@ -25,24 +25,35 @@ jobs:
       CHEIP_FEATURES: device
     steps:
       - uses: actions/checkout@v4
+      # the finished shell, as long as what it is made of has not changed
+      - uses: actions/cache@v4
+        id: done
+        with:
+          path: cheip-shell-armv7
+          key: shell-a9-${{ hashFiles('shell/**', 'apps/**', 'translations/**', 'scripts/cross-*.sh', 'RELEASE') }}
       - name: Version
         run: |
           VER="$(tr -d ' \n' < RELEASE)"
           sed -i "0,/^version = .*/s//version = \"$VER\"/" shell/Cargo.toml
       - name: Alpine edge armv7 sysroot
+        if: steps.done.outputs.cache-hit != 'true'
         run: sh scripts/cross-sysroot.sh "$PWD/sysroot"
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.done.outputs.cache-hit != 'true'
         with:
           targets: armv7-unknown-linux-musleabihf
       - uses: Swatinem/rust-cache@v2
+        if: steps.done.outputs.cache-hit != 'true'
         with:
           prefix-key: v2-u2404
           workspaces: shell
           shared-key: armv7-a9
           cache-on-failure: true
       - name: Build
+        if: steps.done.outputs.cache-hit != 'true'
         run: sh scripts/cross-shell.sh sysroot cheip-shell-armv7
       - name: No instruction the Cortex-A9 lacks
+        if: steps.done.outputs.cache-hit != 'true'
         run: |
           # before strip: its symbols tell the code from the constants between it
           llvm-nm-23 --special-syms cheip-shell-armv7 | grep -q ' \$d'
@@ -82,7 +93,7 @@ jobs:
       - name: pmbootstrap
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq git openssl python3 kpartx xz-utils cloud-guest-utils
+          sudo apt-get install -y -qq git openssl python3 kpartx xz-utils cloud-guest-utils llvm
           git clone --depth 1 https://gitlab.postmarketos.org/postmarketOS/pmbootstrap.git "$HOME/pmbootstrap"
           python3 tools/patch_pmbootstrap.py "$HOME/pmbootstrap"
           mkdir -p "$HOME/.local/bin"
@@ -119,6 +130,7 @@ jobs:
           cp -L exp/samsung-q1.img out/cheip-n7000-sd.img
       - name: Check
         run: |
+          bad=0; ck() { "$@" || { echo "::error::failed: $*"; bad=1; }; }
           set -x
           # on a copy as big as a 32 GB card, grown the way cheip-shell does it
           cp --sparse=always out/cheip-n7000-sd.img card.img
@@ -133,19 +145,23 @@ jobs:
           awk '$1=="linux"||$1=="kernel"||$1=="initrd"||$1=="fdt"{print $2}' b/extlinux/extlinux.conf | while read -r p; do test -s "b/$p"; done
           grep -qa 'samsung,n7000' b/exynos4210-n7000.dtb
           # the shell is the one built for this phone
-          sudo cmp r/usr/bin/cheip-shell prebuilt/cheip-shell-armv7
+          # (its code: abuild strips the rest once more)
+          llvm-objcopy -O binary --only-section=.text r/usr/bin/cheip-shell a.text
+          llvm-objcopy -O binary --only-section=.text prebuilt/cheip-shell-armv7 b.text
+          ck test -s a.text; ck cmp a.text b.text
           cat r/etc/apk/repositories; if grep -q 'cheip-os/ota' r/etc/apk/repositories; then exit 1; fi
           ls r/etc/runlevels/default
-          for s in cheip-shell networkmanager cheip-usb sshd; do test -L "r/etc/runlevels/default/$s"; done
+          for s in cheip-shell networkmanager cheip-usb sshd; do ck test -L "r/etc/runlevels/default/$s"; done
           sudo find r/usr/lib/firmware -name 'brcmfmac4330-sdio*'
           if grep -q mmcblk0 r/etc/fstab; then exit 1; fi
-          for t in growpart sfdisk partx resize2fs findmnt lsblk; do sudo find r/bin r/sbin r/usr/bin r/usr/sbin -name "$t" | grep -q .; done
+          for t in growpart sfdisk partx resize2fs findmnt lsblk; do ck test -n "$(sudo find r/usr/bin r/usr/sbin -name "$t")"; done
           ls r/usr/lib/xorg r/usr/lib/dri 2>/dev/null | grep -iE 'lima|exynos' || true
           sudo growpart "$loop" 2
           sudo resize2fs "${loop}p2"
           df -h r
-          [ "$(df --output=size -BG r | tail -1 | tr -dc 0-9)" -ge 25 ]
+          ck test "$(df --output=size -BG r | tail -1 | tr -dc 0-9)" -ge 25
           sudo umount b r; sudo losetup -d "$loop"; rm card.img
+          [ "$bad" = 0 ]
       - name: Compress
         run: |
           cd out
