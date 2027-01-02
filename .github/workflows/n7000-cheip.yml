@@ -41,14 +41,17 @@ jobs:
           shared-key: armv7-a9
           cache-on-failure: true
       - name: Build
-        run: sh scripts/cross-shell.sh sysroot cheip-shell-armv7 strip
+        run: sh scripts/cross-shell.sh sysroot cheip-shell-armv7
       - name: No instruction the Cortex-A9 lacks
         run: |
+          # before strip: its symbols tell the code from the constants between it
+          llvm-nm-23 --special-syms cheip-shell-armv7 | grep -q ' \$d'
           llvm-objdump-23 -d --no-show-raw-insn --mcpu=cortex-a15 cheip-shell-armv7 > dis.txt
           lines=$(wc -l < dis.txt); echo "$lines lines"; [ "$lines" -gt 100000 ]
           if grep -P '\t(sdiv|udiv|vfma|vfms|vfnma|vfnms)[.a-z0-9]*\t' dis.txt > bad.txt; then
             echo "::error::$(wc -l < bad.txt) instructions of a newer CPU"; head -20 bad.txt; exit 1
           fi
+          rm dis.txt; llvm-strip-23 cheip-shell-armv7; ls -l cheip-shell-armv7
       - uses: actions/upload-artifact@v4
         with:
           name: shell-armv7-a9
